@@ -7,9 +7,9 @@ use mesh_tracker::TrackerServer;
 use tempfile::TempDir;
 use tokio::sync::oneshot;
 
-use agent_mesh::cli::{SetupNodeArgs, SetupServerArgs};
-use agent_mesh::client::handle_discover;
-use agent_mesh::setup::{run_setup_node, run_setup_server};
+use harness_mesh::cli::{SetupNodeArgs, SetupServerArgs};
+use harness_mesh::client::handle_discover;
+use harness_mesh::setup::{run_setup_node, run_setup_server};
 
 #[cfg(unix)]
 fn assert_mode_0600(path: &Path) {
@@ -136,7 +136,7 @@ async fn test_setup_node_executing_peer_and_e2e_boot() {
     let server_cfg_dir = dir.path().join("server");
     let node_cfg_dir = dir.path().join("node");
     let node_state_dir = dir.path().join("node-state");
-    let skill_dest = dir.path().join("skills/agent-mesh/SKILL.md");
+    let skill_dest = dir.path().join("skills/harness-mesh/SKILL.md");
 
     let tracker_port = free_port();
     let peer_port = free_port();
@@ -237,7 +237,7 @@ async fn test_setup_node_executing_peer_and_e2e_boot() {
     assert!(peer_cfg_path.exists());
     assert!(skill_dest.exists());
     let skill_contents = std::fs::read_to_string(&skill_dest).unwrap();
-    assert!(skill_contents.contains("agent-mesh discover"));
+    assert!(skill_contents.contains("harness-mesh discover"));
 
     let copied_bundle_path = node_res.bundle_path.unwrap();
     #[cfg(unix)]
@@ -387,7 +387,7 @@ async fn test_setup_non_interactive_yes_mode() {
     assert_eq!(server_res.ui_token.as_ref().map(|t| t.len()), Some(48));
     let server_out_str = String::from_utf8_lossy(&server_out);
     assert!(server_out_str.contains("--ui-listen 127.0.0.1:7425"));
-    assert!(server_out_str.contains("AGENT_MESH_UI_TOKEN="));
+    assert!(server_out_str.contains("HARNESS_MESH_UI_TOKEN="));
     let caller_bundle = server_res.caller_bundle_path.unwrap();
     assert!(caller_bundle.exists());
 

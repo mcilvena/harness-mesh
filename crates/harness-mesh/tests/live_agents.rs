@@ -11,11 +11,11 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tokio::sync::oneshot;
 
-use agent_mesh::agent_cmd::{
+use harness_mesh::agent_cmd::{
     handle_agent_ask, handle_agent_list, handle_agent_listen, handle_agent_respond,
     handle_agent_unregister,
 };
-use agent_mesh::client::{handle_delegate, handle_discover, handle_reply};
+use harness_mesh::client::{handle_delegate, handle_discover, handle_reply};
 
 fn free_port() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();

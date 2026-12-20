@@ -1,10 +1,10 @@
 #!/bin/sh
 set -eu
 
-REPO="mcilvena/agent-mesh"
-BIN_NAME="agent-mesh"
-VERSION="${AGENT_MESH_VERSION:-latest}"
-INSTALL_DIR="${AGENT_MESH_INSTALL_DIR:-$HOME/.local/bin}"
+REPO="mcilvena/harness-mesh"
+BIN_NAME="harness-mesh"
+VERSION="${HARNESS_MESH_VERSION:-latest}"
+INSTALL_DIR="${HARNESS_MESH_INSTALL_DIR:-$HOME/.local/bin}"
 
 TMP_DIR=""
 TMP_BIN=""

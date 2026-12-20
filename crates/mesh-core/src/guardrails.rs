@@ -5,11 +5,11 @@ use crate::error::{MeshError, Result};
 use crate::protocol::ErrorCode;
 use crate::types::{TraceEnvelope, DEFAULT_MAX_DEPTH};
 
-pub const ENV_TRACE_ID: &str = "AGENT_MESH_TRACE_ID";
-pub const ENV_CALL_CHAIN: &str = "AGENT_MESH_CALL_CHAIN";
-pub const ENV_MAX_DEPTH: &str = "AGENT_MESH_MAX_DEPTH";
-pub const ENV_DEADLINE_AT: &str = "AGENT_MESH_DEADLINE_AT";
-pub const ENV_AGENT_ID: &str = "AGENT_MESH_AGENT_ID";
+pub const ENV_TRACE_ID: &str = "HARNESS_MESH_TRACE_ID";
+pub const ENV_CALL_CHAIN: &str = "HARNESS_MESH_CALL_CHAIN";
+pub const ENV_MAX_DEPTH: &str = "HARNESS_MESH_MAX_DEPTH";
+pub const ENV_DEADLINE_AT: &str = "HARNESS_MESH_DEADLINE_AT";
+pub const ENV_AGENT_ID: &str = "HARNESS_MESH_AGENT_ID";
 
 /// Formats a hop identifier as `<hub_id>/<peer_id>/<agent_id>` when `agent_id` is present,
 /// or `<hub_id>/<peer_id>` otherwise.
@@ -117,7 +117,7 @@ pub fn child_trace_env_for_agent(
     envs
 }
 
-/// Reads an inherited `TraceEnvelope` from `AGENT_MESH_*` environment variables, if present.
+/// Reads an inherited `TraceEnvelope` from `HARNESS_MESH_*` environment variables, if present.
 pub fn trace_from_env() -> Option<TraceEnvelope> {
     let trace_id = std::env::var(ENV_TRACE_ID).ok()?;
     let call_chain = std::env::var(ENV_CALL_CHAIN)

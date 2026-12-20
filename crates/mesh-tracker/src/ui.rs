@@ -31,7 +31,7 @@ use crate::ui_render::{
     render_playground_input_required, render_playground_terminal, render_topology,
 };
 
-const COOKIE_NAME: &str = "agent_mesh_ui";
+const COOKIE_NAME: &str = "harness_mesh_ui";
 
 const HTMX_JS: &str = include_str!("../ui/vendor/htmx.min.js");
 const SSE_JS: &str = include_str!("../ui/vendor/sse.js");

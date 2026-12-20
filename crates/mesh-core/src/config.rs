@@ -105,7 +105,7 @@ impl IdentityBundle {
     }
 }
 
-/// Configuration for the executing peer daemon (`agent-mesh peer serve`).
+/// Configuration for the executing peer daemon (`harness-mesh peer serve`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PeerConfig {
     pub identity_file: PathBuf,
@@ -223,7 +223,7 @@ impl DriverConfig {
     }
 }
 
-/// Configuration for the control-plane tracker (`agent-mesh tracker serve`).
+/// Configuration for the control-plane tracker (`harness-mesh tracker serve`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrackerConfig {
     pub listen_addr: String,

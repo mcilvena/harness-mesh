@@ -6,9 +6,9 @@ use mesh_core::CertRole;
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "agent-mesh",
+    name = "harness-mesh",
     version,
-    about = "Agent Mesh: zero-DB tracker, mTLS peer daemon, offline CA, and delegation CLI"
+    about = "Harness Mesh: zero-DB tracker, mTLS peer daemon, offline CA, and delegation CLI"
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -72,7 +72,7 @@ pub enum SetupCommand {
 
 #[derive(Debug, Args, Default, Clone)]
 pub struct SetupServerArgs {
-    /// Configuration directory [default: ~/.config/agent-mesh].
+    /// Configuration directory [default: ~/.config/harness-mesh].
     #[arg(long)]
     pub config_dir: Option<PathBuf>,
     /// Cluster hub identifier [default: dev].
@@ -94,10 +94,10 @@ pub struct SetupServerArgs {
 
 #[derive(Debug, Args, Default, Clone)]
 pub struct SetupNodeArgs {
-    /// Configuration directory [default: ~/.config/agent-mesh].
+    /// Configuration directory [default: ~/.config/harness-mesh].
     #[arg(long)]
     pub config_dir: Option<PathBuf>,
-    /// State directory for task staging and CRL cache [default: ~/.local/state/agent-mesh].
+    /// State directory for task staging and CRL cache [default: ~/.local/state/harness-mesh].
     #[arg(long)]
     pub state_dir: Option<PathBuf>,
     /// Path to an existing peer identity bundle TOML.
@@ -200,19 +200,19 @@ pub enum TrackerCommand {
         #[arg(long)]
         identity: PathBuf,
         /// Optional Hub HTMX web dashboard listen address (e.g. 0.0.0.0:7425).
-        #[arg(long, env = "AGENT_MESH_UI_LISTEN")]
+        #[arg(long, env = "HARNESS_MESH_UI_LISTEN")]
         ui_listen: Option<String>,
         /// Optional bearer/cookie token protecting the Hub web dashboard.
-        #[arg(long, env = "AGENT_MESH_UI_TOKEN")]
+        #[arg(long, env = "HARNESS_MESH_UI_TOKEN")]
         ui_token: Option<String>,
         /// Optional peer/caller identity bundle TOML enabling the Playground tab.
-        #[arg(long, env = "AGENT_MESH_UI_CALLER_IDENTITY")]
+        #[arg(long, env = "HARNESS_MESH_UI_CALLER_IDENTITY")]
         ui_caller_identity: Option<PathBuf>,
     },
     /// Push a signed CRL to the tracker for broadcast to peers.
     PushCrl {
         /// Path to caller/admin identity bundle TOML (auto-resolved if omitted).
-        #[arg(long, env = "AGENT_MESH_IDENTITY")]
+        #[arg(long, env = "HARNESS_MESH_IDENTITY")]
         identity: Option<PathBuf>,
         /// Path to signed crl.json.
         #[arg(long)]
@@ -228,7 +228,7 @@ pub enum ClusterCommand {
     /// Print live cluster status from GET /v1/cluster.
     Status {
         /// Path to identity bundle TOML (auto-resolved if omitted).
-        #[arg(long, env = "AGENT_MESH_IDENTITY")]
+        #[arg(long, env = "HARNESS_MESH_IDENTITY")]
         identity: Option<PathBuf>,
         /// Tracker HTTPS URL (overrides bundle tracker_url).
         #[arg(long)]
@@ -252,7 +252,7 @@ pub enum PeerCommand {
 #[derive(Debug, Args)]
 pub struct DiscoverArgs {
     /// Path to caller identity bundle TOML (auto-resolved if omitted).
-    #[arg(long, env = "AGENT_MESH_IDENTITY")]
+    #[arg(long, env = "HARNESS_MESH_IDENTITY")]
     pub identity: Option<PathBuf>,
     /// Filter peers by declared skill_id.
     #[arg(long)]
@@ -277,13 +277,13 @@ pub struct DiscoverArgs {
 #[derive(Debug, Args)]
 pub struct DelegateArgs {
     /// Path to caller identity bundle TOML (auto-resolved if omitted).
-    #[arg(long, env = "AGENT_MESH_IDENTITY")]
+    #[arg(long, env = "HARNESS_MESH_IDENTITY")]
     pub identity: Option<PathBuf>,
     /// Skill identifier to invoke.
     #[arg(long)]
     pub skill: String,
     /// Optional calling agent identifier for agent-scoped loop detection.
-    #[arg(long, env = "AGENT_MESH_AGENT_ID")]
+    #[arg(long, env = "HARNESS_MESH_AGENT_ID")]
     pub from: Option<String>,
     /// Pin a specific target peer_id instead of auto-selecting.
     #[arg(long)]
@@ -307,7 +307,7 @@ pub struct DelegateArgs {
 #[derive(Debug, Args)]
 pub struct ReplyArgs {
     /// Path to caller identity bundle TOML (auto-resolved if omitted).
-    #[arg(long, env = "AGENT_MESH_IDENTITY")]
+    #[arg(long, env = "HARNESS_MESH_IDENTITY")]
     pub identity: Option<PathBuf>,
     /// Target peer_id holding the parked task.
     #[arg(long)]
@@ -334,7 +334,7 @@ pub struct ReplyArgs {
 #[derive(Debug, Args)]
 pub struct CancelArgs {
     /// Path to caller identity bundle TOML (auto-resolved if omitted).
-    #[arg(long, env = "AGENT_MESH_IDENTITY")]
+    #[arg(long, env = "HARNESS_MESH_IDENTITY")]
     pub identity: Option<PathBuf>,
     /// Target peer_id running the task.
     #[arg(long)]
@@ -373,7 +373,7 @@ pub enum AgentCommand {
         #[arg(long)]
         timeout: Option<u64>,
         /// Path to local peer Unix socket (auto-resolved if omitted).
-        #[arg(long, env = "AGENT_MESH_LOCAL_SOCK")]
+        #[arg(long, env = "HARNESS_MESH_LOCAL_SOCK")]
         socket: Option<PathBuf>,
     },
     /// Complete an assigned live task and return the final output.
@@ -382,7 +382,7 @@ pub enum AgentCommand {
         #[arg(long)]
         task: String,
         /// Path to local peer Unix socket (auto-resolved if omitted).
-        #[arg(long, env = "AGENT_MESH_LOCAL_SOCK")]
+        #[arg(long, env = "HARNESS_MESH_LOCAL_SOCK")]
         socket: Option<PathBuf>,
         /// Final response text.
         output: String,
@@ -393,7 +393,7 @@ pub enum AgentCommand {
         #[arg(long)]
         task: String,
         /// Path to local peer Unix socket (auto-resolved if omitted).
-        #[arg(long, env = "AGENT_MESH_LOCAL_SOCK")]
+        #[arg(long, env = "HARNESS_MESH_LOCAL_SOCK")]
         socket: Option<PathBuf>,
         /// Question for the caller.
         question: String,
@@ -404,7 +404,7 @@ pub enum AgentCommand {
         #[arg(long)]
         task: String,
         /// Path to local peer Unix socket (auto-resolved if omitted).
-        #[arg(long, env = "AGENT_MESH_LOCAL_SOCK")]
+        #[arg(long, env = "HARNESS_MESH_LOCAL_SOCK")]
         socket: Option<PathBuf>,
         /// Failure message.
         message: String,
@@ -418,13 +418,13 @@ pub enum AgentCommand {
         #[arg(long)]
         name: Option<String>,
         /// Path to local peer Unix socket (auto-resolved if omitted).
-        #[arg(long, env = "AGENT_MESH_LOCAL_SOCK")]
+        #[arg(long, env = "HARNESS_MESH_LOCAL_SOCK")]
         socket: Option<PathBuf>,
     },
     /// List live agents currently registered on the local peer.
     List {
         /// Path to local peer Unix socket (auto-resolved if omitted).
-        #[arg(long, env = "AGENT_MESH_LOCAL_SOCK")]
+        #[arg(long, env = "HARNESS_MESH_LOCAL_SOCK")]
         socket: Option<PathBuf>,
         /// Emit raw JSON array.
         #[arg(long)]

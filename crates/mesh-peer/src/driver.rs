@@ -265,11 +265,11 @@ fn build_command(req: &DriverRunRequest) -> Command {
                 c.env(k, v);
             }
             if let Some(sid) = &req.resume_session_id {
-                c.env("AGENT_MESH_SESSION_ID", sid);
-                c.env("AGENT_MESH_RESUME", "1");
-                c.env("AGENT_MESH_INPUT", &req.prompt_or_input);
+                c.env("HARNESS_MESH_SESSION_ID", sid);
+                c.env("HARNESS_MESH_RESUME", "1");
+                c.env("HARNESS_MESH_INPUT", &req.prompt_or_input);
             } else {
-                c.env("AGENT_MESH_PROMPT", &req.prompt_or_input);
+                c.env("HARNESS_MESH_PROMPT", &req.prompt_or_input);
             }
             c
         }
@@ -369,9 +369,9 @@ fn build_command(req: &DriverRunRequest) -> Command {
         cmd.env(k, v);
     }
 
-    cmd.env("AGENT_MESH_TASK_ID", req.task_id.to_string());
-    cmd.env("AGENT_MESH_IN_DIR", &req.in_dir);
-    cmd.env("AGENT_MESH_OUT_DIR", &req.out_dir);
+    cmd.env("HARNESS_MESH_TASK_ID", req.task_id.to_string());
+    cmd.env("HARNESS_MESH_IN_DIR", &req.in_dir);
+    cmd.env("HARNESS_MESH_OUT_DIR", &req.out_dir);
     cmd
 }
 
@@ -409,13 +409,13 @@ enum ParsedLine {
 
 fn parse_stdout_line(_driver_kind: &str, line: &str) -> Option<ParsedLine> {
     let trimmed = line.trim();
-    if let Some(rest) = trimmed.strip_prefix("AGENT_MESH_INPUT_REQUIRED:") {
+    if let Some(rest) = trimmed.strip_prefix("HARNESS_MESH_INPUT_REQUIRED:") {
         return Some(ParsedLine::InputRequired {
             question: rest.trim().to_string(),
             session_id: None,
         });
     }
-    if let Some(rest) = trimmed.strip_prefix("AGENT_MESH_SESSION_ID:") {
+    if let Some(rest) = trimmed.strip_prefix("HARNESS_MESH_SESSION_ID:") {
         return Some(ParsedLine::SessionId(rest.trim().to_string()));
     }
 

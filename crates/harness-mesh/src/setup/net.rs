@@ -7,20 +7,20 @@ pub fn default_config_dir() -> PathBuf {
     dirs::config_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join(".config")))
         .unwrap_or_else(|| PathBuf::from(".config"))
-        .join("agent-mesh")
+        .join("harness-mesh")
 }
 
 pub fn default_state_dir() -> PathBuf {
     dirs::state_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join(".local/state")))
         .unwrap_or_else(|| PathBuf::from(".local/state"))
-        .join("agent-mesh")
+        .join("harness-mesh")
 }
 
 pub fn default_skill_install_path() -> PathBuf {
     dirs::home_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join(".agents/skills/agent-mesh/SKILL.md")
+        .join(".agents/skills/harness-mesh/SKILL.md")
 }
 
 pub fn default_systemd_user_dir() -> PathBuf {
@@ -185,11 +185,11 @@ pub fn build_tracker_systemd_unit(
     ui_token: Option<&str>,
 ) -> String {
     let exe = std::env::current_exe()
-        .unwrap_or_else(|_| PathBuf::from("agent-mesh"))
+        .unwrap_or_else(|_| PathBuf::from("harness-mesh"))
         .display()
         .to_string();
     let ui_env = match ui_token {
-        Some(tok) => format!("Environment=AGENT_MESH_UI_TOKEN={tok}\n"),
+        Some(tok) => format!("Environment=HARNESS_MESH_UI_TOKEN={tok}\n"),
         None => String::new(),
     };
     let ui_flag = match ui_listen {
@@ -198,13 +198,13 @@ pub fn build_tracker_systemd_unit(
     };
     format!(
         "[Unit]\n\
-         Description=Agent Mesh Control-Plane Tracker\n\
+         Description=Harness Mesh Control-Plane Tracker\n\
          After=network-online.target\n\
          Wants=network-online.target\n\
          \n\
          [Service]\n\
          Type=simple\n\
-         Environment=AGENT_MESH_LOG_LEVEL=info\n\
+         Environment=HARNESS_MESH_LOG_LEVEL=info\n\
          {ui_env}\
          ExecStart={exe} tracker serve --listen {listen} --identity {}{ui_flag}\n\
          Restart=on-failure\n\
@@ -218,18 +218,18 @@ pub fn build_tracker_systemd_unit(
 
 pub fn build_peer_systemd_unit(config_path: &Path) -> String {
     let exe = std::env::current_exe()
-        .unwrap_or_else(|_| PathBuf::from("agent-mesh"))
+        .unwrap_or_else(|_| PathBuf::from("harness-mesh"))
         .display()
         .to_string();
     format!(
         "[Unit]\n\
-         Description=Agent Mesh Executing Peer Daemon\n\
+         Description=Harness Mesh Executing Peer Daemon\n\
          After=network-online.target\n\
          Wants=network-online.target\n\
          \n\
          [Service]\n\
          Type=simple\n\
-         Environment=AGENT_MESH_LOG_LEVEL=info\n\
+         Environment=HARNESS_MESH_LOG_LEVEL=info\n\
          ExecStart={exe} peer serve --config {}\n\
          Restart=on-failure\n\
          RestartSec=3\n\

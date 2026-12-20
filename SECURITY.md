@@ -2,13 +2,13 @@
 
 ## Reporting a Vulnerability
 
-Please report security vulnerabilities privately via **GitHub Security Advisories** on [`mcilvena/agent-mesh`](https://github.com/mcilvena/agent-mesh/security/advisories/new).
+Please report security vulnerabilities privately via **GitHub Security Advisories** on [`mcilvena/harness-mesh`](https://github.com/mcilvena/harness-mesh/security/advisories/new).
 
 Do **not** open public GitHub issues, pull requests, or discussions for suspected security vulnerabilities.
 
 When reporting, include:
 
-- A description of the issue and affected component (`mesh-core`, `mesh-tracker`, `mesh-peer`, `agent-mesh`, or protocol/CA handling)
+- A description of the issue and affected component (`mesh-core`, `mesh-tracker`, `mesh-peer`, `harness-mesh`, or protocol/CA handling)
 - Steps to reproduce or a minimal proof-of-concept
 - Any relevant configuration (with secrets, keys, and tokens redacted)
 
@@ -18,7 +18,7 @@ When reporting, include:
 
 - Keep the root Certificate Authority private key (`ca.key`) **offline** on an administrative workstation, never on always-on hub/tracker or worker hosts.
 - `ca.key` must retain `0600` file permissions and must never be committed to version control.
-- Rotate or revoke compromised leaf certificates immediately using `agent-mesh ca revoke` and publish the updated CRL.
+- Rotate or revoke compromised leaf certificates immediately using `harness-mesh ca revoke` and publish the updated CRL.
 
 ### 2. Identity Bundle Hygiene (`0600`)
 

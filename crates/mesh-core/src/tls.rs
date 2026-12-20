@@ -18,9 +18,9 @@ use crate::types::{CertRole, PeerIdentity};
 /// Expected server identity pinned by URI SAN during TLS 1.3 mTLS handshake.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExpectedServerIdentity {
-    /// Expect the cluster hub/tracker (`urn:agent-mesh:<hub-id>:hub`).
+    /// Expect the cluster hub/tracker (`urn:harness-mesh:<hub-id>:hub`).
     Hub,
-    /// Expect a specific peer (`urn:agent-mesh:<hub-id>:peer:<peer-id>`).
+    /// Expect a specific peer (`urn:harness-mesh:<hub-id>:peer:<peer-id>`).
     Peer(String),
 }
 
@@ -136,7 +136,7 @@ impl ServerCertVerifier for MeshServerCertVerifier {
 }
 
 /// Custom `rustls` `ClientCertVerifier` requiring a Cluster CA-signed client cert
-/// with a valid `urn:agent-mesh:<hub-id>:...` URI SAN and non-revoked status in `CrlStore`.
+/// with a valid `urn:harness-mesh:<hub-id>:...` URI SAN and non-revoked status in `CrlStore`.
 #[derive(Debug)]
 pub struct MeshClientCertVerifier {
     hub_id: String,

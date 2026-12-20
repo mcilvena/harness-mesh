@@ -175,14 +175,14 @@ async fn command_driver_input_required_resume_artefacts_and_audit_log() {
         &script_path,
         r#"#!/bin/sh
 set -eu
-if [ "${AGENT_MESH_RESUME:-0}" = "1" ]; then
-  IN_CONTENT=$(cat "$AGENT_MESH_IN_DIR/in.txt")
-  printf "sid=%s input=%s in=%s chain=%s" "$AGENT_MESH_SESSION_ID" "$AGENT_MESH_INPUT" "$IN_CONTENT" "$AGENT_MESH_CALL_CHAIN" > "$AGENT_MESH_OUT_DIR/result.txt"
-  echo "done:$AGENT_MESH_TASK_ID"
+if [ "${HARNESS_MESH_RESUME:-0}" = "1" ]; then
+  IN_CONTENT=$(cat "$HARNESS_MESH_IN_DIR/in.txt")
+  printf "sid=%s input=%s in=%s chain=%s" "$HARNESS_MESH_SESSION_ID" "$HARNESS_MESH_INPUT" "$IN_CONTENT" "$HARNESS_MESH_CALL_CHAIN" > "$HARNESS_MESH_OUT_DIR/result.txt"
+  echo "done:$HARNESS_MESH_TASK_ID"
   exit 0
 fi
-echo "AGENT_MESH_SESSION_ID: sess-99"
-echo "AGENT_MESH_INPUT_REQUIRED: Which colour?"
+echo "HARNESS_MESH_SESSION_ID: sess-99"
+echo "HARNESS_MESH_INPUT_REQUIRED: Which colour?"
 exit 0
 "#,
     )
@@ -267,7 +267,7 @@ exit 0
     assert!(saw_working && saw_input_req);
     drop(ws);
 
-    // Reconnect on a new WS connection and send TASK_INPUT (just like `agent-mesh reply`)
+    // Reconnect on a new WS connection and send TASK_INPUT (just like `harness-mesh reply`)
     let mut ws2 = connect_peer_ws(h.peer_addr, &h.caller_id, &h.crl_store).await;
     let input_msg = PeerWsMessage::TaskInput {
         task_id,

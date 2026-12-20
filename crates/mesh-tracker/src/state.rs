@@ -72,7 +72,7 @@ pub struct LivePeer {
     pub crl_tx: mpsc::Sender<SignedCrl>,
 }
 
-/// Shared in-memory state for the Agent Mesh control-plane tracker.
+/// Shared in-memory state for the Harness Mesh control-plane tracker.
 #[derive(Debug)]
 pub struct TrackerState {
     pub hub_id: String,

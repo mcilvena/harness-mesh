@@ -86,7 +86,7 @@ fn issue_expired_peer_cert(ca: &ClusterCa, hub_id: &str, peer_id: &str) -> Ident
         ExtendedKeyUsagePurpose::ServerAuth,
         ExtendedKeyUsagePurpose::ClientAuth,
     ];
-    let uri = format!("urn:agent-mesh:{hub_id}:peer:{peer_id}");
+    let uri = format!("urn:harness-mesh:{hub_id}:peer:{peer_id}");
     params.subject_alt_names = vec![SanType::URI(Ia5String::try_from(uri).unwrap())];
     let now = Utc::now();
     params.not_before =
@@ -525,7 +525,7 @@ fn guardrails_loop_depth_deadline_and_env_propagation() {
     let env = child_trace_env(&valid, "dev", "peer-b");
     assert!(env
         .iter()
-        .any(|(k, v)| k == "AGENT_MESH_CALL_CHAIN" && v == "dev/peer-a,dev/peer-b"));
+        .any(|(k, v)| k == "HARNESS_MESH_CALL_CHAIN" && v == "dev/peer-a,dev/peer-b"));
 
     let child_trace = build_outbound_trace(Some(&valid), "dev", "peer-b", 300, None);
     assert_eq!(child_trace.trace_id, "trace-1");

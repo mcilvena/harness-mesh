@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Create a report to help us improve agent-mesh
+about: Create a report to help us improve harness-mesh
 title: "[bug] "
 labels: bug
 assignees: ""
@@ -17,6 +17,6 @@ Steps to reproduce the behavior:
 
 **Environment**
 - OS: [e.g. Linux x86_64, macOS arm64]
-- `agent-mesh --version`:
+- `harness-mesh --version`:
 - Rust version (if built from source):
 - Harness driver (if applicable): [e.g. claude-code, codex, antigravity, command]

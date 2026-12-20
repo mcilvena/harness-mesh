@@ -43,7 +43,7 @@ pub async fn run_setup_server<R: BufRead, W: Write>(
     writer: W,
 ) -> Result<SetupServerResult> {
     let mut prompter = Prompter::new(reader, writer, args.yes);
-    prompter.println("=== Agent Mesh Server Setup ===")?;
+    prompter.println("=== Harness Mesh Server Setup ===")?;
 
     let config_dir = args.config_dir.clone().unwrap_or_else(default_config_dir);
     let ca_dir = config_dir.join("ca");
@@ -212,7 +212,7 @@ pub async fn run_setup_server<R: BufRead, W: Write>(
                 out_path.display()
             ))?;
             prompter.println(&format!(
-                "  Copy to worker:\n    scp {} <user>@<worker-host>:~/.config/agent-mesh/bundles/{}.toml\n    ssh <user>@<worker-host> 'chmod 600 ~/.config/agent-mesh/bundles/{}.toml'\n  Then run on worker:\n    agent-mesh setup node --bundle ~/.config/agent-mesh/bundles/{}.toml",
+                "  Copy to worker:\n    scp {} <user>@<worker-host>:~/.config/harness-mesh/bundles/{}.toml\n    ssh <user>@<worker-host> 'chmod 600 ~/.config/harness-mesh/bundles/{}.toml'\n  Then run on worker:\n    harness-mesh setup node --bundle ~/.config/harness-mesh/bundles/{}.toml",
                 out_path.display(),
                 worker_id,
                 worker_id,
@@ -252,7 +252,7 @@ pub async fn run_setup_server<R: BufRead, W: Write>(
         let path = config_dir.join("ui.token");
         write_secret_token(&path, token)?;
         prompter.println(&format!(
-            "Generated Hub UI token: {} (0600, set via AGENT_MESH_UI_TOKEN)",
+            "Generated Hub UI token: {} (0600, set via HARNESS_MESH_UI_TOKEN)",
             path.display()
         ))?;
         Some(path)
@@ -265,14 +265,14 @@ pub async fn run_setup_server<R: BufRead, W: Write>(
     if cfg!(target_os = "linux")
         && !prompter.is_non_interactive()
         && prompter.ask_yes_no(
-            "Install systemd --user service (agent-mesh-tracker.service)?",
+            "Install systemd --user service (harness-mesh-tracker.service)?",
             false,
         )?
     {
         let unit_dir = default_systemd_user_dir();
         std::fs::create_dir_all(&unit_dir)
             .with_context(|| format!("failed to create {}", unit_dir.display()))?;
-        let unit_path = unit_dir.join("agent-mesh-tracker.service");
+        let unit_path = unit_dir.join("harness-mesh-tracker.service");
         let unit_contents = build_tracker_systemd_unit(
             &listen_addr,
             &tracker_bundle_path,
@@ -282,7 +282,7 @@ pub async fn run_setup_server<R: BufRead, W: Write>(
         std::fs::write(&unit_path, unit_contents)
             .with_context(|| format!("failed to write {}", unit_path.display()))?;
         prompter.println(&format!(
-            "Wrote systemd unit: {}\n  Enable & start with:\n    systemctl --user daemon-reload && systemctl --user enable --now agent-mesh-tracker",
+            "Wrote systemd unit: {}\n  Enable & start with:\n    systemctl --user daemon-reload && systemctl --user enable --now harness-mesh-tracker",
             unit_path.display()
         ))?;
         systemd_unit_path = Some(unit_path);
@@ -317,7 +317,7 @@ pub async fn run_setup_server<R: BufRead, W: Write>(
     match (&ui_listen_addr, &ui_token) {
         (Some(ui_addr), Some(tok)) => {
             prompter.println(&format!(
-                "  AGENT_MESH_UI_TOKEN={tok} agent-mesh tracker serve --listen {} --identity {} --ui-listen {ui_addr}",
+                "  HARNESS_MESH_UI_TOKEN={tok} harness-mesh tracker serve --listen {} --identity {} --ui-listen {ui_addr}",
                 listen_addr,
                 tracker_bundle_path.display()
             ))?;
@@ -330,7 +330,7 @@ pub async fn run_setup_server<R: BufRead, W: Write>(
         }
         _ => {
             prompter.println(&format!(
-                "  agent-mesh tracker serve --listen {} --identity {}",
+                "  harness-mesh tracker serve --listen {} --identity {}",
                 listen_addr,
                 tracker_bundle_path.display()
             ))?;
@@ -339,7 +339,7 @@ pub async fn run_setup_server<R: BufRead, W: Write>(
     let status_identity = caller_bundle_path.as_ref().unwrap_or(&tracker_bundle_path);
     prompter.println("Check cluster status:")?;
     prompter.println(&format!(
-        "  agent-mesh cluster status --identity {}",
+        "  harness-mesh cluster status --identity {}",
         status_identity.display()
     ))?;
 

@@ -4,15 +4,15 @@ members = [
     "crates/mesh-core",
     "crates/mesh-tracker",
     "crates/mesh-peer",
-    "crates/agent-mesh",
+    "crates/harness-mesh",
 ]
 
 [workspace.package]
 version = "0.1.1"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/mcilvena/agent-mesh"
-homepage = "https://github.com/mcilvena/agent-mesh"
+repository = "https://github.com/mcilvena/harness-mesh"
+homepage = "https://github.com/mcilvena/harness-mesh"
 description = "Let your AI coding agents discover and collaborate with each other across all your machines — privately and peer-to-peer."
 keywords = ["ai", "agents", "mtls", "mesh", "cli"]
 categories = ["command-line-utilities", "network-programming"]

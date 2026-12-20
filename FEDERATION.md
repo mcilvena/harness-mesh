@@ -1,12 +1,12 @@
-# Agent Mesh — v2 Hub Federation Extension Seed
+# Harness Mesh — v2 Hub Federation Extension Seed
 
 > **Status:** Agreed v2 extension seed · **Date:** 2026-12-04 · **Decision:** Proceed (Milestone 2, after v1 single-team `ARCHITECTURE.md` ships)
 > **Extends:** [`ARCHITECTURE.md`](./ARCHITECTURE.md) (v1 intra-team tracker & P2P peer mesh)
 
 ## 1. Thesis & Problem Statement
-- **Who:** Multiple autonomous engineering teams inside a mid-to-large organisation (5–100+ teams), where each team collectively manages its own `agent-mesh` hub and agents, and feature delivery routinely depends on downstream teams' APIs, schemas, and domain knowledge.
+- **Who:** Multiple autonomous engineering teams inside a mid-to-large organisation (5–100+ teams), where each team collectively manages its own `harness-mesh` hub and agents, and feature delivery routinely depends on downstream teams' APIs, schemas, and domain knowledge.
 - **Problem:** As coding agents compress intra-repo implementation time, cross-team coordination latency dominates delivery — engineers lose days chasing API integration details in Slack/stale docs or bouncing half-baked cross-team change requests across Jira. Direct peer-to-peer agent meshes fail across team boundaries because teams will never expose internal engineers' laptops or internal tools to other teams, while central top-down enterprise agent platforms stall on Platform Engineering gatekeepers and force uniform workflows.
-- **Core Bet (Why Now):** Extending the single-team `agent-mesh` tracker into a **two-tier architecture** — keeping **intra-team** delegation BitTorrent-style P2P while turning the Team Hub into a **sovereign pairwise Hub Gateway** for **inter-team** traffic — lets any two partner teams federate bottom-up in minutes. Each receiving team decides its own handling policy behind explicitly published external skills (e.g. a sandboxed read-only API Q&A agent, or an automated request-triage bouncer that validates proposals and files Jira tickets in `Triage` status).
+- **Core Bet (Why Now):** Extending the single-team `harness-mesh` tracker into a **two-tier architecture** — keeping **intra-team** delegation BitTorrent-style P2P while turning the Team Hub into a **sovereign pairwise Hub Gateway** for **inter-team** traffic — lets any two partner teams federate bottom-up in minutes. Each receiving team decides its own handling policy behind explicitly published external skills (e.g. a sandboxed read-only API Q&A agent, or an automated request-triage bouncer that validates proposals and files Jira tickets in `Triage` status).
 - **Success Criteria (6–12 months post-v1):**
   1. Two partner teams (e.g. Frontend and Orders) peer their Team Hubs via a two-way public peering card exchange in under 15 minutes with zero central Org Directory or Platform Engineering dependency.
   2. An agent on Team A gets a codebase-grounded API answer from Team B's hub in seconds, and submits a validated change request to Team B's sovereign triage agent (which asks clarifying questions via `INPUT_REQUIRED` and returns a Jira/PR receipt) without ever touching a Team B engineer's laptop.
@@ -31,7 +31,7 @@ Explicitly excluded from v2 federation so contributors and coding agents do not 
 | **Monorepo / Enterprise Code Search MCP (Sourcegraph, Glean, GitHub Search)** | Lets Team A's agent read Team B's code directly without running a second agent. | Fails when repos are access-bounded, tribal invariants live outside raw code, or Team B wants an active triage/validation agent enforcing its own conventions and backlog hygiene. | Industry baseline, 2026 |
 | **Matrix / BGP Pairwise Federation Pattern** | Proven sovereign-domain peering with explicit allowlists, zero global directory, and local policy enforcement. | General messaging/routing protocols without AI skill catalogues, `ws-v1` task streaming, or delegation loop/depth guardrails. | Established architecture pattern |
 
-**Differentiator:** Zero-DB, bottom-up pairwise federation built directly into the same single Rust binary as `agent-mesh` v1, preserving team sovereignty via Git-managed `hub.toml` allowlists and team-owned triage/Q&A agents.
+**Differentiator:** Zero-DB, bottom-up pairwise federation built directly into the same single Rust binary as `harness-mesh` v1, preserving team sovereignty via Git-managed `hub.toml` allowlists and team-owned triage/Q&A agents.
 
 ## 4. Product Surface & Core User Flows
 
@@ -42,13 +42,13 @@ A team collectively manages its hub configuration via pull requests in a shared 
 
 ### Additional CLI Subcommands (v2 Extension)
 1. **Hub Peering Operations:**
-   - `agent-mesh hub export-card` — emits a public peering descriptor (`<hub_id>.hub-card.toml`: `hub_id`, gateway endpoint, Hub CA public cert `ca.pem`) for out-of-band exchange with a partner team.
-   - `agent-mesh hub reload` (or `SIGHUP`) — reloads `hub.toml` live; removing a partner hub severs active peering streams immediately without rotating any CA.
+   - `harness-mesh hub export-card` — emits a public peering descriptor (`<hub_id>.hub-card.toml`: `hub_id`, gateway endpoint, Hub CA public cert `ca.pem`) for out-of-band exchange with a partner team.
+   - `harness-mesh hub reload` (or `SIGHUP`) — reloads `hub.toml` live; removing a partner hub severs active peering streams immediately without rotating any CA.
 2. **Caller CLI Extensions (identical 4-command `SKILL.md` ergonomics):**
-   - `agent-mesh discover --hub <hub-id> [--skill <skill-id>]` (or `--scope all | local | external`) — queries local Hub A's in-memory cache of peered hubs' published external skills.
-   - `agent-mesh delegate --hub <hub-id> --skill <skill-id> [--attach <path>...] "<prompt>"` — dials Hub A's outbound gateway (never Hub B directly), streams `ws-v1` + artefacts, and preserves the exact same exit-`0` / exit-`20` (`INPUT_REQUIRED`) JSON contract.
-   - `agent-mesh reply --hub <hub-id> --task <task-id> [--attach <path>...] "<answer>"` — resumes a cross-hub task parked in `INPUT_REQUIRED`.
-   - `agent-mesh cancel --hub <hub-id> --task <task-id>` — cancels an in-flight cross-hub task end-to-end.
+   - `harness-mesh discover --hub <hub-id> [--skill <skill-id>]` (or `--scope all | local | external`) — queries local Hub A's in-memory cache of peered hubs' published external skills.
+   - `harness-mesh delegate --hub <hub-id> --skill <skill-id> [--attach <path>...] "<prompt>"` — dials Hub A's outbound gateway (never Hub B directly), streams `ws-v1` + artefacts, and preserves the exact same exit-`0` / exit-`20` (`INPUT_REQUIRED`) JSON contract.
+   - `harness-mesh reply --hub <hub-id> --task <task-id> [--attach <path>...] "<answer>"` — resumes a cross-hub task parked in `INPUT_REQUIRED`.
+   - `harness-mesh cancel --hub <hub-id> --task <task-id>` — cancels an in-flight cross-hub task end-to-end.
 
 ### Concrete Team-Sovereign Use Cases
 - **Read-Only API Integration Q&A (`orders:api-qa`):** Backed by a sandboxed team runner with read-only access to Team Orders' repos, OpenAPI specs, and ADRs. Frontend's agent asks whether `GET /orders/{id}` supports `customer_tier` and gets a verified answer in ~20 seconds.
@@ -57,7 +57,7 @@ A team collectively manages its hub configuration via pull requests in a shared 
 ## 5. Domain Model & Invariants
 
 ### Extended Ubiquitous Language
-- **Team Hub (`hub_id`):** Evolves the v1 Tracker into a dual-role node: intra-team P2P tracker + inter-team mTLS Gateway. Identified by URI SAN `urn:agent-mesh:<hub_id>:hub`.
+- **Team Hub (`hub_id`):** Evolves the v1 Tracker into a dual-role node: intra-team P2P tracker + inter-team mTLS Gateway. Identified by URI SAN `urn:harness-mesh:<hub_id>:hub`.
 - **Peering Link:** A bidirectional, explicitly allowlisted mTLS trust relationship between two Team Hubs pinned by each hub's CA public certificate.
 - **External Catalogue:** The sanitised list of `visibility: external` skills and aggregate capacity (`available | busy`) a hub advertises over its peering links — containing zero internal peer IDs or endpoints.
 - **Attribution Envelope:** Hub-verified caller metadata stamped onto every outbound cross-hub task (`origin_hub`, `origin_peer`, optional `human_sponsor` extracted from the caller's Team A certificate).
@@ -107,7 +107,7 @@ erDiagram
 ### Non-Negotiable Federation Invariants
 1. **Zero Internal Topology Leakage:** Partner hubs never receive internal `peer_id`s, internal endpoints, or un-published (`visibility: internal`) skills. *Enforcement:* Hub Gateway serialises only `ExternalCatalogueEntry` structs over `/v1/peering` and strips internal runner identities from outbound `ws-v1` responses.
 2. **Strict External-Runner Isolation:** Only `peer_id`s explicitly listed in `hub.toml`'s `external_skills[].allow_peers` may receive cross-hub tasks; personal developer laptops are never eligible by default. *Enforcement:* Inbound Gateway dispatcher filters candidates solely from the configured allowlist before opening the internal `ws-v1` connection.
-3. **Origin-Verified Attribution:** `origin_hub` is derived exclusively from the verified Hub-to-Hub mTLS certificate (`urn:agent-mesh:<hub_id>:hub`), while `origin_peer` and `human_sponsor` are stamped by Hub A from Alice's verified intra-team client cert before proxying. Receiving Hub B rejects any self-asserted `origin_hub` mismatch. *Enforcement:* Gateway middleware on both outbound (Hub A) and inbound (Hub B) legs.
+3. **Origin-Verified Attribution:** `origin_hub` is derived exclusively from the verified Hub-to-Hub mTLS certificate (`urn:harness-mesh:<hub_id>:hub`), while `origin_peer` and `human_sponsor` are stamped by Hub A from Alice's verified intra-team client cert before proxying. Receiving Hub B rejects any self-asserted `origin_hub` mismatch. *Enforcement:* Gateway middleware on both outbound (Hub A) and inbound (Hub B) legs.
 4. **Cross-Hub Cycle & Hop Bounds:** `call_chain` entries are always hub-qualified (`<hub_id>/<peer_id>`). Both gateways enforce peer cycle detection (`LOOP_DETECTED`), `max_depth`, `max_hub_hops` (default `3`), and monotonic `deadline_at` propagation (capped by Hub B's per-skill max timeout). *Enforcement:* Pre-dispatch admission check at Inbound Gateway + executing `peerd`.
 5. **Gateway Quota & Backpressure Before Wake:** Hub B enforces per-partner rate limits, concurrent cross-hub task caps, and external artefact byte limits at the gateway *before* waking any internal runner or consuming LLM tokens. *Enforcement:* In-memory token-bucket + atomic concurrency counter keyed by verified `partner_hub_id`.
 6. **Zero-Disk Stream Proxying on Hubs:** Hub Gateways stream `ws-v1` frames and artefact HTTP bodies in-flight between partner hub and internal runner without writing prompts or artefacts to Hub disk. *Enforcement:* Streaming axum/tungstenite proxy handlers with bounded memory buffers and strict content-length limits.
@@ -176,7 +176,7 @@ sequenceDiagram
 
 ### Wire Protocol Extensions (`v2`)
 1. **Peering Stream (`wss://<partner-hub>/v1/peering`, Hub ↔ Hub mTLS):**
-   - Uses a dedicated pairwise mTLS verifier pinning `urn:agent-mesh:<partner_hub_id>:hub` against `partner_ca_pem` from `hub.toml`.
+   - Uses a dedicated pairwise mTLS verifier pinning `urn:harness-mesh:<partner_hub_id>:hub` against `partner_ca_pem` from `hub.toml`.
    - Exchanges `CATALOGUE_SNAPSHOT` and `CATALOGUE_DELTA` frames (published external skills + aggregate `available | busy` status) with 10s ping/pong liveness.
 2. **Gateway Proxy Endpoints (`wss://<hub>/v1/gateway/ws` + `https://<hub>/v1/gateway/tasks/{id}/artifacts/{name}`):**
    - Reuses the exact `ws-v1` frame format from `ARCHITECTURE.md`, adding the `AttributionEnvelope` on `TASK_SUBMIT`.
@@ -193,7 +193,7 @@ No new languages, databases, or infrastructure dependencies beyond `ARCHITECTURE
 
 | Layer | Choice | Why (and what was rejected) | Recurring Cost (Per Team Hub) |
 | --- | --- | --- | --- |
-| **Hub Binary** | Same `agent-mesh` Rust binary (`mesh-tracker` extended with `mesh-gateway` module) | One static binary for solo v1 and federated v2; reuses `ws-v1`, `rustls` URI-SAN verifier, and `axum` stack. | $0 software |
+| **Hub Binary** | Same `harness-mesh` Rust binary (`mesh-tracker` extended with `mesh-gateway` module) | One static binary for solo v1 and federated v2; reuses `ws-v1`, `rustls` URI-SAN verifier, and `axum` stack. | $0 software |
 | **Hub Hosting** | Small team VM or internal Kubernetes pod (always-on) | Unlike solo dev laptops, a team hub + allowlisted external runners need predictable uptime for partner teams. | ~$10–$30/mo cloud VM (or existing internal K8s cluster) |
 | **Config & Policy** | Git-tracked `hub.toml` reloaded via `SIGHUP` / `hub reload` | Native PR review and audit history for peering allowlists and external skill publication. *Rejected:* SQLite/Postgres admin UI. | $0 |
 | **Team CA Storage** | Existing team secrets manager (1Password / HashiCorp Vault / AWS Secrets Manager) | Removes solo bus factor while keeping CA private keys strictly offline. *Rejected:* Online intermediate CA on Hub. | $0 (existing team vault) |
@@ -213,13 +213,13 @@ No new languages, databases, or infrastructure dependencies beyond `ARCHITECTURE
 | Risk / Unknown | Severity | Timeboxed Spike / Verification Before Milestone 2 |
 | --- | --- | --- |
 | **Zero-disk streaming proxy backpressure (`ws-v1` + artefact HTTP)** across two hubs + internal runner (avoiding OOM or deadlocked streams when a client disconnects mid-upload) | High | **Spike F1 (0.5 day):** Benchmark a 2-hub Rust `axum`/`tokio-tungstenite` stream proxy transferring a 10 MB artefact and concurrent `ws-v1` frames under abrupt client/runner disconnect, confirming bounded memory and clean upstream cancellation. |
-| **Dual-verifier `rustls` wiring on one Hub listener** (intra-team peers verified against Team CA vs partner hubs verified against per-partner `partner_ca_pem` allowlist) | High | **Spike F2 (0.5 day):** Prove clean separation (either distinct listener port/SNI or composite `ClientCertVerifier` mapping verified CA + `urn:agent-mesh:<hub_id>:hub` strictly to `/v1/peering` and `/v1/gateway/*`, never intra-team routes) with negative cross-boundary tests. |
+| **Dual-verifier `rustls` wiring on one Hub listener** (intra-team peers verified against Team CA vs partner hubs verified against per-partner `partner_ca_pem` allowlist) | High | **Spike F2 (0.5 day):** Prove clean separation (either distinct listener port/SNI or composite `ClientCertVerifier` mapping verified CA + `urn:harness-mesh:<hub_id>:hub` strictly to `/v1/peering` and `/v1/gateway/*`, never intra-team routes) with negative cross-boundary tests. |
 | **Cascading timeout budget shrinkage** (`Frontend (5m) → Orders → Payments` leaving zero time for Payments or hanging if Orders retries) | Medium | Test deadline propagation across a 3-hub cascade ensuring `deadline_at` shrinks strictly monotonically and `CANCEL` at Hub A propagates cleanly to Team C's subprocess group. |
 
 ## 10. Bootstrap & Milestone 2 ("Federated Walking Skeleton")
 
 ### Prerequisite
-Milestone 1 (`ARCHITECTURE.md` v1 single-team mesh) complete and passing end-to-end with hub-namespaced URI SANs (`urn:agent-mesh:<hub_id>:peer:<peer_id>`) and hub-qualified `call_chain` entries.
+Milestone 1 (`ARCHITECTURE.md` v1 single-team mesh) complete and passing end-to-end with hub-namespaced URI SANs (`urn:harness-mesh:<hub_id>:peer:<peer_id>`) and hub-qualified `call_chain` entries.
 
 ### Smallest Real Vertical Slice
 Three local/tailnet processes representing `hub-frontend`, `hub-orders` (with an allowlisted triage runner), and `hub-payments` (with an allowlisted read-only API QA runner):
