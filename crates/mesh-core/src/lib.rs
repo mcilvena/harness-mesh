@@ -1,5 +1,5 @@
 //! Core domain types, wire protocol, PKI/CRL, TLS 1.3 mTLS verifiers, and guardrails
-//! for Agent Mesh.
+//! for Harness Mesh.
 
 pub mod config;
 pub mod error;

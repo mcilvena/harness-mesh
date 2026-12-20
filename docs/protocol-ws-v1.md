@@ -1,8 +1,8 @@
-# Agent Mesh Wire Protocol Specification (`ws-v1`)
+# Harness Mesh Wire Protocol Specification (`ws-v1`)
 
 > **Version:** `ws-v1` (Single-Team Core) · **Status:** Normative Specification · **Date:** 2026-12-04
 
-This document specifies the normative wire protocol, identity binding, control plane, peer data plane, artefact transfer, and caller CLI contract for **Agent Mesh v1** (`ws-v1`). Inter-team hub federation (`FEDERATION.md`) is deferred past v1.
+This document specifies the normative wire protocol, identity binding, control plane, peer data plane, artefact transfer, and caller CLI contract for **Harness Mesh v1** (`ws-v1`). Inter-team hub federation (`FEDERATION.md`) is deferred past v1.
 
 The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **SHOULD**, **SHOULD NOT**, **RECOMMENDED**, **MAY**, and **OPTIONAL** in this document are to be interpreted as described in RFC 2119.
 
@@ -10,7 +10,7 @@ The key words **MUST**, **MUST NOT**, **REQUIRED**, **SHALL**, **SHALL NOT**, **
 
 ## 1. Architecture & Plane Separation
 
-Agent Mesh separates control-plane discovery from direct peer-to-peer execution:
+Harness Mesh separates control-plane discovery from direct peer-to-peer execution:
 
 1. **Control Plane (`tracker`):** Ephemeral, zero-database in-memory registry. Exposes only `/v1/control` (WebSocket), `/v1/peers` (HTTPS), `/v1/cluster` (HTTPS), and `/v1/crl` (HTTPS). The tracker **MUST NOT** accept, proxy, or persist task prompts, harness output, or artefacts.
 2. **Data Plane (`peer` <-> `caller`):** Direct peer-to-peer mTLS WebSocket (`wss://<peer>/v1/ws`) for task lifecycle and streaming, plus direct mTLS HTTPS (`https://<peer>/v1/tasks/{task_id}/artifacts/{name}`) for bounded artefact transfer.
@@ -30,16 +30,16 @@ Every tracker and peer endpoint **MUST** enforce **TLS 1.3** with mutual authent
 Identity is bound exclusively to an X.509 **Subject Alternative Name (SAN)** of type `URI`:
 
 - **Peer certificate (caller or executor):**
-  `urn:agent-mesh:<hub-id>:peer:<peer-id>`
+  `urn:harness-mesh:<hub-id>:peer:<peer-id>`
 - **Tracker / Hub certificate:**
-  `urn:agent-mesh:<hub-id>:hub`
+  `urn:harness-mesh:<hub-id>:hub`
 
 Normative verification rules:
 
 1. **Exclusive Identity Source:** Servers and callers **MUST** extract `<hub-id>` and `<peer-id>` exclusively from the verified peer certificate's URI SAN. Any `peer_id` or `caller_peer_id` supplied in JSON frames or HTTP headers **MUST NOT** be trusted over the certificate identity.
 2. **SAN Pinning:**
-   - When a peer or caller connects to the tracker, it **MUST** verify that the tracker certificate contains `urn:agent-mesh:<hub-id>:hub` for the expected `<hub-id>`.
-   - When a caller connects to an executing peer, it **MUST** verify that the peer certificate contains `urn:agent-mesh:<hub-id>:peer:<expected-peer-id>`.
+   - When a peer or caller connects to the tracker, it **MUST** verify that the tracker certificate contains `urn:harness-mesh:<hub-id>:hub` for the expected `<hub-id>`.
+   - When a caller connects to an executing peer, it **MUST** verify that the peer certificate contains `urn:harness-mesh:<hub-id>:peer:<expected-peer-id>`.
 3. **IP/DNS Churn Immunity:** Certificates **DO NOT** require IP or DNS SANs to match the underlying transport address. Verifiers **MUST NOT** fail TLS verification solely because a peer is dialed by a raw LAN IP, Tailscale IP, or changing hostname, provided the Cluster CA chain, validity window, CRL check, and expected URI SAN match.
 
 ### 2.3 Offline-CA Signed Monotonic CRL Anti-Replay
@@ -75,7 +75,7 @@ The Cluster CA private key (`ca.key`) **MUST** remain offline on an operator wor
 
 ## 3. Control Plane WebSocket (`wss://<tracker>/v1/control`)
 
-Executing peers (`agent-mesh peer serve`) maintain a persistent outbound mTLS WebSocket connection to `wss://<tracker>/v1/control`.
+Executing peers (`harness-mesh peer serve`) maintain a persistent outbound mTLS WebSocket connection to `wss://<tracker>/v1/control`.
 
 ### 3.1 Liveness & Reconnection
 
@@ -117,7 +117,7 @@ Sent immediately upon WebSocket connection establishment to advertise or refresh
 }
 ```
 
-- **Identity Override:** The tracker **MUST** overwrite `card.peer_id` with the `<peer-id>` extracted from the verified client certificate's URI SAN (`urn:agent-mesh:<hub-id>:peer:<peer-id>`).
+- **Identity Override:** The tracker **MUST** overwrite `card.peer_id` with the `<peer-id>` extracted from the verified client certificate's URI SAN (`urn:harness-mesh:<hub-id>:peer:<peer-id>`).
 - `status` **MUST** be one of `"idle"`, `"busy"`, or `"draining"`.
 - `protocol` **MUST** be `"ws-v1"` for v1 peers.
 
@@ -198,7 +198,7 @@ A JSON array of `PeerCard` objects sorted deterministically by:
 
 ### 4.2 `GET /v1/cluster`
 
-Returns a live cluster summary for `agent-mesh cluster status`.
+Returns a live cluster summary for `harness-mesh cluster status`.
 
 **Response (`200 OK`, `application/json`):**
 
@@ -241,7 +241,7 @@ Uploads a new offline-signed `SignedCrl` JSON body to the tracker.
 
 ## 5. Peer Data Plane WebSocket (`wss://<peer>/v1/ws`)
 
-Callers connect directly to the target peer's `endpoint` (replacing `https://` with `wss://` and appending `/v1/ws`) over TLS 1.3 mTLS, pinning the peer's expected URI SAN `urn:agent-mesh:<hub-id>:peer:<peer-id>`.
+Callers connect directly to the target peer's `endpoint` (replacing `https://` with `wss://` and appending `/v1/ws`) over TLS 1.3 mTLS, pinning the peer's expected URI SAN `urn:harness-mesh:<hub-id>:peer:<peer-id>`.
 
 ### 5.1 `TraceEnvelope` & Guardrails
 
@@ -273,11 +273,11 @@ Every `TASK_SUBMIT` **MUST** include a `TraceEnvelope` to bound multi-hop delega
 
 **Subprocess Environment Propagation:**
 When spawning the local headless driver (`Command::new` with `argv`, never shell interpolation), `peerd` **MUST** set:
-- `AGENT_MESH_TRACE_ID` = `trace.trace_id`
-- `AGENT_MESH_CALL_CHAIN` = comma-separated (or JSON) `call_chain` with `"<hub_id>/<self.peer_id>"` appended
-- `AGENT_MESH_MAX_DEPTH` = `trace.max_depth`
-- `AGENT_MESH_DEADLINE_AT` = `trace.deadline_at`
-- `AGENT_MESH_OUT_DIR` = `<state_dir>/tasks/<task_id>/out`
+- `HARNESS_MESH_TRACE_ID` = `trace.trace_id`
+- `HARNESS_MESH_CALL_CHAIN` = comma-separated (or JSON) `call_chain` with `"<hub_id>/<self.peer_id>"` appended
+- `HARNESS_MESH_MAX_DEPTH` = `trace.max_depth`
+- `HARNESS_MESH_DEADLINE_AT` = `trace.deadline_at`
+- `HARNESS_MESH_OUT_DIR` = `<state_dir>/tasks/<task_id>/out`
 
 ### 5.2 `TaskState` Machine
 
@@ -469,10 +469,10 @@ Peers **MUST** garbage-collect `<state_dir>/tasks/<task_id>/` staging directorie
 
 ## 7. Caller CLI Exit-Code & JSON Stdout Contract
 
-The `agent-mesh` caller CLI (`delegate`, `reply`) provides a deterministic, synchronous contract for coding harnesses:
+The `harness-mesh` caller CLI (`delegate`, `reply`) provides a deterministic, synchronous contract for coding harnesses:
 
 | Exit Code | `status` | Stdout JSON & Semantics |
 | --- | --- | --- |
 | **`0`** | `"completed"` | Task succeeded. Stdout JSON contains `status`, `task_id`, `peer_id`, `trace_id`, `output`, and `artifacts[]` (`name`, `local_path`, `size_bytes`, `sha256_hex` verified in `--out-dir`). |
-| **`20`** | `"input_required"` | Remote peer parked the task in `INPUT_REQUIRED` (up to `input_timeout`, default 5m). Stdout JSON contains `{ "status": "input_required", "task_id": "...", "peer_id": "...", "endpoint": "...", "question": "..." }`. Caller should invoke `agent-mesh reply`. |
+| **`20`** | `"input_required"` | Remote peer parked the task in `INPUT_REQUIRED` (up to `input_timeout`, default 5m). Stdout JSON contains `{ "status": "input_required", "task_id": "...", "peer_id": "...", "endpoint": "...", "question": "..." }`. Caller should invoke `harness-mesh reply`. |
 | **Non-zero** (other than `20`) | `"failed"` / `"cancelled"` / error | Task failed, was cancelled, hit a guardrail (`loop_detected`, `max_depth_exceeded`, `deadline_expired`), or exhausted all candidate peers (`busy_exhausted`). Structured error JSON (`status`, `error_code`, `message`) is emitted to stdout/stderr. |

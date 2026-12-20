@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var THEME_KEY = "agent-mesh-theme";
+  var THEME_KEY = "harness-mesh-theme";
   var state = {
     activeTab: "topology",
     selectedNodeId: null,

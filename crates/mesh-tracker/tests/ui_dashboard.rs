@@ -196,7 +196,7 @@ async fn ui_auth_assets_and_login_flow() {
         .and_then(|v| v.to_str().ok())
         .expect("Set-Cookie header")
         .to_string();
-    assert!(set_cookie.contains("agent_mesh_ui="));
+    assert!(set_cookie.contains("harness_mesh_ui="));
     assert!(set_cookie.contains("HttpOnly"));
     assert!(set_cookie.contains("SameSite=Strict"));
 
@@ -274,7 +274,7 @@ async fn ui_bearer_inspect_and_task_event_sse_feed() {
     assert!(peer_html.contains("inspector-drawer"));
     assert!(peer_html.contains("load-bar"));
     assert!(peer_html.contains("gpu"));
-    assert!(peer_html.contains("agent-mesh delegate --peer peer-a --skill code-review"));
+    assert!(peer_html.contains("harness-mesh delegate --peer peer-a --skill code-review"));
 
     let inspect_skill = client
         .get(format!(

@@ -1,23 +1,26 @@
 use clap::Parser;
 use tracing_subscriber::EnvFilter;
 
-use agent_mesh::agent_cmd::{
+use harness_mesh::agent_cmd::{
     handle_agent_ask, handle_agent_fail, handle_agent_list, handle_agent_listen,
     handle_agent_respond, handle_agent_unregister, resolve_identity_path,
 };
-use agent_mesh::cli::{
+use harness_mesh::cli::{
     AgentCommand, CaCommand, CertCommand, Cli, ClusterCommand, Command, PeerCommand, SetupCommand,
     TrackerCommand,
 };
-use agent_mesh::client::{
+use harness_mesh::client::{
     handle_cancel, handle_cluster_status, handle_delegate, handle_discover, handle_reply,
     handle_tracker_push_crl,
 };
-use agent_mesh::output::{CliOutcome, ErrorOutput};
-use agent_mesh::pki_cmd::{handle_ca_init, handle_cert_issue, handle_cert_revoke};
+use harness_mesh::output::{CliOutcome, ErrorOutput};
+use harness_mesh::pki_cmd::{handle_ca_init, handle_cert_issue, handle_cert_revoke};
 
-fn build_env_filter_from(agent_mesh_log_level: Option<&str>, rust_log: Option<&str>) -> EnvFilter {
-    let raw = agent_mesh_log_level
+fn build_env_filter_from(
+    harness_mesh_log_level: Option<&str>,
+    rust_log: Option<&str>,
+) -> EnvFilter {
+    let raw = harness_mesh_log_level
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .or_else(|| rust_log.map(str::trim).filter(|s| !s.is_empty()));
@@ -32,9 +35,9 @@ fn build_env_filter_from(agent_mesh_log_level: Option<&str>, rust_log: Option<&s
 }
 
 fn build_env_filter() -> EnvFilter {
-    let agent_mesh = std::env::var("AGENT_MESH_LOG_LEVEL").ok();
+    let harness_mesh = std::env::var("HARNESS_MESH_LOG_LEVEL").ok();
     let rust_log = std::env::var("RUST_LOG").ok();
-    build_env_filter_from(agent_mesh.as_deref(), rust_log.as_deref())
+    build_env_filter_from(harness_mesh.as_deref(), rust_log.as_deref())
 }
 
 #[tokio::main]
@@ -251,8 +254,8 @@ async fn run(cli: Cli) -> anyhow::Result<CliOutcome> {
             AgentCommand::List { socket, json } => handle_agent_list(socket.as_deref(), json).await,
         },
         Command::Setup { command } => match command {
-            SetupCommand::Server(args) => agent_mesh::setup::run_setup_server_cli(args).await,
-            SetupCommand::Node(args) => agent_mesh::setup::run_setup_node_cli(args).await,
+            SetupCommand::Server(args) => harness_mesh::setup::run_setup_server_cli(args).await,
+            SetupCommand::Node(args) => harness_mesh::setup::run_setup_node_cli(args).await,
         },
     }
 }
@@ -268,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn env_filter_prefers_agent_mesh_log_level_over_rust_log() {
+    fn env_filter_prefers_harness_mesh_log_level_over_rust_log() {
         let f = build_env_filter_from(Some("debug"), Some("warn"));
         assert_eq!(f.to_string(), "debug");
     }

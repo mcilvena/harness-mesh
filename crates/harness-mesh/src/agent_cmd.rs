@@ -8,11 +8,11 @@ use uuid::Uuid;
 
 use crate::output::CliOutcome;
 
-/// Resolves the caller identity bundle path when `--identity` / `AGENT_MESH_IDENTITY` is omitted:
-/// 1) Explicit `--identity` / `AGENT_MESH_IDENTITY`
-/// 2) `~/.config/agent-mesh/bundles/*-caller.toml` (if unique)
-/// 3) `~/.config/agent-mesh/peer.toml` -> `identity_file`
-/// 4) Single non-`tracker.toml` bundle in `~/.config/agent-mesh/bundles/*.toml`
+/// Resolves the caller identity bundle path when `--identity` / `HARNESS_MESH_IDENTITY` is omitted:
+/// 1) Explicit `--identity` / `HARNESS_MESH_IDENTITY`
+/// 2) `~/.config/harness-mesh/bundles/*-caller.toml` (if unique)
+/// 3) `~/.config/harness-mesh/peer.toml` -> `identity_file`
+/// 4) Single non-`tracker.toml` bundle in `~/.config/harness-mesh/bundles/*.toml`
 pub fn resolve_identity_path(flag: Option<&Path>) -> Result<PathBuf> {
     if let Some(p) = flag {
         return Ok(p.to_path_buf());
@@ -21,7 +21,7 @@ pub fn resolve_identity_path(flag: Option<&Path>) -> Result<PathBuf> {
     let cfg_dir = dirs::config_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join(".config")))
         .unwrap_or_else(|| PathBuf::from(".config"))
-        .join("agent-mesh");
+        .join("harness-mesh");
     let bundles_dir = cfg_dir.join("bundles");
 
     if bundles_dir.is_dir() {
@@ -60,7 +60,7 @@ pub fn resolve_identity_path(flag: Option<&Path>) -> Result<PathBuf> {
     }
 
     bail!(
-        "could not auto-resolve identity bundle; pass --identity <path>, set AGENT_MESH_IDENTITY, or run `agent-mesh setup node`"
+        "could not auto-resolve identity bundle; pass --identity <path>, set HARNESS_MESH_IDENTITY, or run `harness-mesh setup node`"
     )
 }
 
@@ -73,7 +73,7 @@ pub fn resolve_local_socket(flag: Option<&Path>) -> Result<PathBuf> {
     let cfg_dir = dirs::config_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join(".config")))
         .unwrap_or_else(|| PathBuf::from(".config"))
-        .join("agent-mesh");
+        .join("harness-mesh");
     let peer_toml = cfg_dir.join("peer.toml");
     if peer_toml.is_file() {
         if let Ok(raw) = std::fs::read_to_string(&peer_toml) {
@@ -91,7 +91,7 @@ pub fn resolve_local_socket(flag: Option<&Path>) -> Result<PathBuf> {
     let state_base = dirs::state_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join(".local/state")))
         .unwrap_or_else(|| PathBuf::from(".local/state"))
-        .join("agent-mesh");
+        .join("harness-mesh");
     if state_base.is_dir() {
         if let Ok(rd) = std::fs::read_dir(&state_base) {
             let mut found = Vec::new();
@@ -108,7 +108,7 @@ pub fn resolve_local_socket(flag: Option<&Path>) -> Result<PathBuf> {
     }
 
     bail!(
-        "could not find running local peer socket (local.sock); start `agent-mesh peer serve` or pass --socket"
+        "could not find running local peer socket (local.sock); start `harness-mesh peer serve` or pass --socket"
     )
 }
 

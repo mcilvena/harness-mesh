@@ -16,7 +16,7 @@ Static assets embedded via `include_str!`:
 - **Playground & Copy**: `.playground-grid`, `.playground-form`, `.playground-result`, `.cli-snippet`, `.copy-btn` (`.copied`)
 
 ## JS `data-*` Hooks (`app.js`)
-- `[data-theme-toggle]`: toggles `document.documentElement.dataset.theme` (`"dark"` / `"light"`, persisted in `localStorage["agent-mesh-theme"]`).
+- `[data-theme-toggle]`: toggles `document.documentElement.dataset.theme` (`"dark"` / `"light"`, persisted in `localStorage["harness-mesh-theme"]`).
 - `[data-tab-target="<id>"]` & `.tab-panel[data-tab-panel="<id>"]`: switches active tab; preserved across `htmx:afterSwap` without disturbing root `sse-connect`.
 - `[data-node-inspect="<node_id>"]`: highlights `.is-selected` and renders matching `template[data-node-template="<node_id>"]` into `.inspector-drawer`, or falls back to `GET /ui/partials/inspect?id=<node_id>` via `htmx.ajax`.
 - `.copy-btn[data-copy="<text>"]`: copies text to clipboard and flashes `"Copied!"`.

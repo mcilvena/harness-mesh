@@ -11,11 +11,11 @@ use tokio_tungstenite::tungstenite::Message as WsMessage;
 use tokio_tungstenite::Connector;
 use uuid::Uuid;
 
-use agent_mesh::client::{
+use harness_mesh::client::{
     build_http_client, handle_cancel, handle_cluster_status, handle_delegate, handle_discover,
     handle_reply, handle_tracker_push_crl,
 };
-use agent_mesh::pki_cmd::{handle_ca_init, handle_cert_issue, handle_cert_revoke};
+use harness_mesh::pki_cmd::{handle_ca_init, handle_cert_issue, handle_cert_revoke};
 use mesh_core::{
     build_client_config, build_outbound_trace, trace_from_env, CertRole, CrlStore, DriverConfig,
     ExpectedServerIdentity, IdentityBundle, PeerCard, PeerConfig, PeerWsMessage, SkillConfig,
@@ -39,17 +39,17 @@ fn write_driver_script(dir: &Path) -> std::path::PathBuf {
     let script = r#"#!/usr/bin/env bash
 set -euo pipefail
 
-if [ "${AGENT_MESH_RESUME:-0}" = "1" ]; then
+if [ "${HARNESS_MESH_RESUME:-0}" = "1" ]; then
   followup=""
-  if [ -f "${AGENT_MESH_IN_DIR}/followup.txt" ]; then
-    followup="$(cat "${AGENT_MESH_IN_DIR}/followup.txt")"
+  if [ -f "${HARNESS_MESH_IN_DIR}/followup.txt" ]; then
+    followup="$(cat "${HARNESS_MESH_IN_DIR}/followup.txt")"
   fi
-  printf 'input=%s;followup=%s' "${AGENT_MESH_INPUT:-}" "${followup}" > "${AGENT_MESH_OUT_DIR}/final.txt"
+  printf 'input=%s;followup=%s' "${HARNESS_MESH_INPUT:-}" "${followup}" > "${HARNESS_MESH_OUT_DIR}/final.txt"
   echo '{"type":"result","result":"resumed-ok"}'
   exit 0
 fi
 
-prompt="${AGENT_MESH_PROMPT:-}"
+prompt="${HARNESS_MESH_PROMPT:-}"
 if [[ "$prompt" == *"slow"* ]]; then
   sleep 30
   echo '{"type":"result","result":"slow-done"}'
@@ -62,10 +62,10 @@ if [[ "$prompt" == *"ask"* ]]; then
 fi
 
 attached=""
-if [ -f "${AGENT_MESH_IN_DIR}/input.txt" ]; then
-  attached="$(cat "${AGENT_MESH_IN_DIR}/input.txt")"
+if [ -f "${HARNESS_MESH_IN_DIR}/input.txt" ]; then
+  attached="$(cat "${HARNESS_MESH_IN_DIR}/input.txt")"
 fi
-printf 'prompt=%s;attached=%s' "$prompt" "$attached" > "${AGENT_MESH_OUT_DIR}/output.txt"
+printf 'prompt=%s;attached=%s' "$prompt" "$attached" > "${HARNESS_MESH_OUT_DIR}/output.txt"
 echo '{"type":"result","result":"completed-ok"}'
 "#;
     std::fs::write(&script_path, script).expect("write driver script");

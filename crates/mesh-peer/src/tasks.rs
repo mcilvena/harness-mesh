@@ -816,13 +816,13 @@ impl TaskManager {
         ) {
             trace_env.insert(k, v);
         }
-        trace_env.insert("AGENT_MESH_TASK_ID".to_string(), task_id.to_string());
+        trace_env.insert("HARNESS_MESH_TASK_ID".to_string(), task_id.to_string());
         trace_env.insert(
-            "AGENT_MESH_IN_DIR".to_string(),
+            "HARNESS_MESH_IN_DIR".to_string(),
             self.artefacts.in_dir(task_id).display().to_string(),
         );
         trace_env.insert(
-            "AGENT_MESH_OUT_DIR".to_string(),
+            "HARNESS_MESH_OUT_DIR".to_string(),
             self.artefacts.out_dir(task_id).display().to_string(),
         );
 

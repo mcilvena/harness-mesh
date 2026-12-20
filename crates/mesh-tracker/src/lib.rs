@@ -1,4 +1,4 @@
-//! Agent Mesh control-plane tracker.
+//! Harness Mesh control-plane tracker.
 
 pub mod handlers;
 pub mod state;

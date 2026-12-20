@@ -19,7 +19,7 @@ use crate::error::{MeshError, Result};
 use crate::types::{CertRole, PeerIdentity};
 
 pub const DEFAULT_CERT_TTL_DAYS: u32 = 90;
-const URI_SAN_PREFIX: &str = "urn:agent-mesh:";
+const URI_SAN_PREFIX: &str = "urn:harness-mesh:";
 
 /// Offline Ed25519 Cluster CA material.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -340,7 +340,7 @@ pub fn format_uri_san(hub_id: &str, role: CertRole, peer_id: Option<&str>) -> Re
     }
 }
 
-/// Parses a URI SAN (`urn:agent-mesh:<hub-id>:peer:<peer-id>` or `urn:agent-mesh:<hub-id>:hub`).
+/// Parses a URI SAN (`urn:harness-mesh:<hub-id>:peer:<peer-id>` or `urn:harness-mesh:<hub-id>:hub`).
 pub fn parse_uri_san(uri: &str) -> Result<(String, CertRole, Option<String>)> {
     let rest = uri.strip_prefix(URI_SAN_PREFIX).ok_or_else(|| {
         MeshError::Pki(format!(
@@ -398,7 +398,7 @@ pub fn ca_init(hub_id: &str) -> Result<(ClusterCa, SignedCrl)> {
     params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     params.key_usages = vec![KeyUsagePurpose::KeyCertSign, KeyUsagePurpose::CrlSign];
     let mut dn = DistinguishedName::new();
-    dn.push(DnType::CommonName, format!("agent-mesh-ca-{hub_id}"));
+    dn.push(DnType::CommonName, format!("harness-mesh-ca-{hub_id}"));
     params.distinguished_name = dn;
 
     let now = Utc::now();
@@ -522,7 +522,7 @@ pub fn extract_peer_identity(cert_der: &[u8]) -> Result<PeerIdentity> {
                     if uri.starts_with(URI_SAN_PREFIX) {
                         if found.is_some() {
                             return Err(MeshError::Pki(
-                                "certificate contains multiple agent-mesh URI SANs".to_string(),
+                                "certificate contains multiple harness-mesh URI SANs".to_string(),
                             ));
                         }
                         found = Some((*uri).to_string());
@@ -533,7 +533,7 @@ pub fn extract_peer_identity(cert_der: &[u8]) -> Result<PeerIdentity> {
     }
 
     let uri_san = found.ok_or_else(|| {
-        MeshError::Pki("certificate does not contain an agent-mesh URI SAN".to_string())
+        MeshError::Pki("certificate does not contain an harness-mesh URI SAN".to_string())
     })?;
     let (hub_id, role, peer_id) = parse_uri_san(&uri_san)?;
 

@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an idea or improvement for agent-mesh
+about: Suggest an idea or improvement for harness-mesh
 title: "[feat] "
 labels: enhancement
 assignees: ""

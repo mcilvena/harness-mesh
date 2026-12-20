@@ -44,7 +44,7 @@ jobs:
 
           with open("Cargo.toml", "rb") as f:
               root = tomllib.load(f)
-          with open("crates/agent-mesh/Cargo.toml", "rb") as f:
+          with open("crates/harness-mesh/Cargo.toml", "rb") as f:
               pkg = tomllib.load(f)
 
           pkg_ver = pkg["package"]["version"]
@@ -58,7 +58,7 @@ jobs:
           )"
 
           if [ -z "${CARGO_VERSION}" ]; then
-            echo "::error::Failed to resolve agent-mesh version from Cargo.toml."
+            echo "::error::Failed to resolve harness-mesh version from Cargo.toml."
             exit 1
           fi
 
@@ -161,7 +161,7 @@ jobs:
               ;;
           esac
 
-          cargo build --release --locked --package agent-mesh --target "${TARGET}"
+          cargo build --release --locked --package harness-mesh --target "${TARGET}"
 
       - name: Verify built binary
         env:
@@ -170,7 +170,7 @@ jobs:
           NATIVE_RUN: ${{ matrix.native_run }}
         run: |
           set -euo pipefail
-          BIN_PATH="target/${TARGET}/release/agent-mesh"
+          BIN_PATH="target/${TARGET}/release/harness-mesh"
           test -x "${BIN_PATH}"
           file "${BIN_PATH}"
 
@@ -211,22 +211,22 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
-          ARCHIVE="agent-mesh-${TARGET}.tar.gz"
+          ARCHIVE="harness-mesh-${TARGET}.tar.gz"
           STAGE="dist-stage"
 
           rm -rf "${STAGE}" dist
-          mkdir -p "${STAGE}/skills/agent-mesh" dist
+          mkdir -p "${STAGE}/skills/harness-mesh" dist
 
-          cp "target/${TARGET}/release/agent-mesh" "${STAGE}/agent-mesh"
-          chmod 755 "${STAGE}/agent-mesh"
+          cp "target/${TARGET}/release/harness-mesh" "${STAGE}/harness-mesh"
+          chmod 755 "${STAGE}/harness-mesh"
           cp LICENSE README.md "${STAGE}/"
-          cp skills/agent-mesh/SKILL.md "${STAGE}/skills/agent-mesh/SKILL.md"
+          cp skills/harness-mesh/SKILL.md "${STAGE}/skills/harness-mesh/SKILL.md"
 
           tar -C "${STAGE}" -czf "dist/${ARCHIVE}" \
-            agent-mesh \
+            harness-mesh \
             LICENSE \
             README.md \
-            skills/agent-mesh/SKILL.md
+            skills/harness-mesh/SKILL.md
 
           (
             cd dist
@@ -279,23 +279,23 @@ jobs:
           (
             cd release-assets
             LC_ALL=C sha256sum \
-              agent-mesh-aarch64-apple-darwin.tar.gz \
-              agent-mesh-x86_64-apple-darwin.tar.gz \
-              agent-mesh-x86_64-unknown-linux-musl.tar.gz \
-              agent-mesh-aarch64-unknown-linux-musl.tar.gz \
+              harness-mesh-aarch64-apple-darwin.tar.gz \
+              harness-mesh-x86_64-apple-darwin.tar.gz \
+              harness-mesh-x86_64-unknown-linux-musl.tar.gz \
+              harness-mesh-aarch64-unknown-linux-musl.tar.gz \
               install.sh > SHA256SUMS.txt
 
             sha256sum -c SHA256SUMS.txt
-            for f in agent-mesh-*.tar.gz.sha256; do
+            for f in harness-mesh-*.tar.gz.sha256; do
               sha256sum -c "${f}"
             done
             cat SHA256SUMS.txt
           )
 
-          SHA_DARWIN_ARM64="$(awk '{print $1}' release-assets/agent-mesh-aarch64-apple-darwin.tar.gz.sha256)"
-          SHA_DARWIN_X64="$(awk '{print $1}' release-assets/agent-mesh-x86_64-apple-darwin.tar.gz.sha256)"
-          SHA_LINUX_X64="$(awk '{print $1}' release-assets/agent-mesh-x86_64-unknown-linux-musl.tar.gz.sha256)"
-          SHA_LINUX_ARM64="$(awk '{print $1}' release-assets/agent-mesh-aarch64-unknown-linux-musl.tar.gz.sha256)"
+          SHA_DARWIN_ARM64="$(awk '{print $1}' release-assets/harness-mesh-aarch64-apple-darwin.tar.gz.sha256)"
+          SHA_DARWIN_X64="$(awk '{print $1}' release-assets/harness-mesh-x86_64-apple-darwin.tar.gz.sha256)"
+          SHA_LINUX_X64="$(awk '{print $1}' release-assets/harness-mesh-x86_64-unknown-linux-musl.tar.gz.sha256)"
+          SHA_LINUX_ARM64="$(awk '{print $1}' release-assets/harness-mesh-aarch64-unknown-linux-musl.tar.gz.sha256)"
 
           for h in "${SHA_DARWIN_ARM64}" "${SHA_DARWIN_X64}" "${SHA_LINUX_X64}" "${SHA_LINUX_ARM64}"; do
             if [ "${#h}" -ne 64 ]; then
@@ -312,7 +312,7 @@ jobs:
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
         with:
-          subject-path: release-assets/agent-mesh-*.tar.gz
+          subject-path: release-assets/harness-mesh-*.tar.gz
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
@@ -323,8 +323,8 @@ jobs:
           generate_release_notes: true
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
           files: |
-            release-assets/agent-mesh-*.tar.gz
-            release-assets/agent-mesh-*.tar.gz.sha256
+            release-assets/harness-mesh-*.tar.gz
+            release-assets/harness-mesh-*.tar.gz.sha256
             release-assets/SHA256SUMS.txt
             release-assets/install.sh
 
@@ -369,63 +369,63 @@ jobs:
           cd homebrew-tap
           mkdir -p Formula
 
-          cat > Formula/agent-mesh.rb <<EOF
-          class AgentMesh < Formula
+          cat > Formula/harness-mesh.rb <<EOF
+          class HarnessMesh < Formula
             desc "Zero-DB mTLS peer-to-peer mesh for AI coding agents"
-            homepage "https://github.com/mcilvena/agent-mesh"
+            homepage "https://github.com/mcilvena/harness-mesh"
             version "${VERSION}"
             license "Apache-2.0"
 
             on_macos do
               on_arm do
-                url "https://github.com/mcilvena/agent-mesh/releases/download/${TAG}/agent-mesh-aarch64-apple-darwin.tar.gz"
+                url "https://github.com/mcilvena/harness-mesh/releases/download/${TAG}/harness-mesh-aarch64-apple-darwin.tar.gz"
                 sha256 "${SHA256_DARWIN_ARM64}"
               end
               on_intel do
-                url "https://github.com/mcilvena/agent-mesh/releases/download/${TAG}/agent-mesh-x86_64-apple-darwin.tar.gz"
+                url "https://github.com/mcilvena/harness-mesh/releases/download/${TAG}/harness-mesh-x86_64-apple-darwin.tar.gz"
                 sha256 "${SHA256_DARWIN_X64}"
               end
             end
 
             on_linux do
               on_arm do
-                url "https://github.com/mcilvena/agent-mesh/releases/download/${TAG}/agent-mesh-aarch64-unknown-linux-musl.tar.gz"
+                url "https://github.com/mcilvena/harness-mesh/releases/download/${TAG}/harness-mesh-aarch64-unknown-linux-musl.tar.gz"
                 sha256 "${SHA256_LINUX_ARM64}"
               end
               on_intel do
-                url "https://github.com/mcilvena/agent-mesh/releases/download/${TAG}/agent-mesh-x86_64-unknown-linux-musl.tar.gz"
+                url "https://github.com/mcilvena/harness-mesh/releases/download/${TAG}/harness-mesh-x86_64-unknown-linux-musl.tar.gz"
                 sha256 "${SHA256_LINUX_X64}"
               end
             end
 
             def install
-              bin.install "agent-mesh"
-              pkgshare.install "skills/agent-mesh/SKILL.md" if File.exist?("skills/agent-mesh/SKILL.md")
+              bin.install "harness-mesh"
+              pkgshare.install "skills/harness-mesh/SKILL.md" if File.exist?("skills/harness-mesh/SKILL.md")
             end
 
             test do
-              assert_match version.to_s, shell_output("#{bin}/agent-mesh --version")
+              assert_match version.to_s, shell_output("#{bin}/harness-mesh --version")
             end
           end
           EOF
 
           if command -v ruby >/dev/null 2>&1; then
-            ruby -c Formula/agent-mesh.rb
+            ruby -c Formula/harness-mesh.rb
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Formula/agent-mesh.rb
+          git add Formula/harness-mesh.rb
 
           if git diff --cached --quiet; then
-            echo "::notice::Formula/agent-mesh.rb is already up to date for ${TAG}."
+            echo "::notice::Formula/harness-mesh.rb is already up to date for ${TAG}."
           else
-            git commit -m "agent-mesh ${VERSION}"
+            git commit -m "harness-mesh ${VERSION}"
             git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" push origin main
           fi
 
   publish-aur:
-    name: Publish AUR package (agent-mesh-bin)
+    name: Publish AUR package (harness-mesh-bin)
     needs: [prepare, release]
     if: needs.prepare.outputs.publish == 'true' && needs.prepare.outputs.prerelease == 'false'
     runs-on: ubuntu-24.04
@@ -444,7 +444,7 @@ jobs:
             echo "enabled=true" >> "${GITHUB_OUTPUT}"
           fi
 
-      - name: Update agent-mesh-bin on AUR
+      - name: Update harness-mesh-bin on AUR
         if: steps.check.outputs.enabled == 'true'
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
@@ -466,54 +466,54 @@ jobs:
 
           export GIT_SSH_COMMAND="ssh -i ${HOME}/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
 
-          git clone ssh://aur@aur.archlinux.org/agent-mesh-bin.git aur-repo
+          git clone ssh://aur@aur.archlinux.org/harness-mesh-bin.git aur-repo
           cd aur-repo
 
           cat > PKGBUILD <<EOF
           # Maintainer: ${AUR_USER_NAME} <${AUR_USER_EMAIL}>
-          pkgname=agent-mesh-bin
+          pkgname=harness-mesh-bin
           pkgver=${VERSION}
           pkgrel=1
           pkgdesc="Zero-DB mTLS peer-to-peer mesh for AI coding agents"
           arch=('x86_64' 'aarch64')
-          url="https://github.com/mcilvena/agent-mesh"
+          url="https://github.com/mcilvena/harness-mesh"
           license=('Apache-2.0')
-          provides=('agent-mesh')
-          conflicts=('agent-mesh')
+          provides=('harness-mesh')
+          conflicts=('harness-mesh')
           options=('!strip')
-          source_x86_64=("agent-mesh-\${pkgver}-x86_64.tar.gz::https://github.com/mcilvena/agent-mesh/releases/download/v\${pkgver}/agent-mesh-x86_64-unknown-linux-musl.tar.gz")
-          source_aarch64=("agent-mesh-\${pkgver}-aarch64.tar.gz::https://github.com/mcilvena/agent-mesh/releases/download/v\${pkgver}/agent-mesh-aarch64-unknown-linux-musl.tar.gz")
+          source_x86_64=("harness-mesh-\${pkgver}-x86_64.tar.gz::https://github.com/mcilvena/harness-mesh/releases/download/v\${pkgver}/harness-mesh-x86_64-unknown-linux-musl.tar.gz")
+          source_aarch64=("harness-mesh-\${pkgver}-aarch64.tar.gz::https://github.com/mcilvena/harness-mesh/releases/download/v\${pkgver}/harness-mesh-aarch64-unknown-linux-musl.tar.gz")
           sha256sums_x86_64=('${SHA256_LINUX_X64}')
           sha256sums_aarch64=('${SHA256_LINUX_ARM64}')
 
           package() {
-            install -Dm755 "\${srcdir}/agent-mesh" "\${pkgdir}/usr/bin/agent-mesh"
+            install -Dm755 "\${srcdir}/harness-mesh" "\${pkgdir}/usr/bin/harness-mesh"
             install -Dm644 "\${srcdir}/LICENSE" "\${pkgdir}/usr/share/licenses/\${pkgname}/LICENSE"
             install -Dm644 "\${srcdir}/README.md" "\${pkgdir}/usr/share/doc/\${pkgname}/README.md"
-            install -Dm644 "\${srcdir}/skills/agent-mesh/SKILL.md" "\${pkgdir}/usr/share/agent-mesh/SKILL.md"
+            install -Dm644 "\${srcdir}/skills/harness-mesh/SKILL.md" "\${pkgdir}/usr/share/harness-mesh/SKILL.md"
           }
           EOF
 
           bash -n PKGBUILD
 
           cat > .SRCINFO <<EOF
-          pkgbase = agent-mesh-bin
+          pkgbase = harness-mesh-bin
           	pkgdesc = Zero-DB mTLS peer-to-peer mesh for AI coding agents
           	pkgver = ${VERSION}
           	pkgrel = 1
-          	url = https://github.com/mcilvena/agent-mesh
+          	url = https://github.com/mcilvena/harness-mesh
           	arch = x86_64
           	arch = aarch64
           	license = Apache-2.0
-          	provides = agent-mesh
-          	conflicts = agent-mesh
+          	provides = harness-mesh
+          	conflicts = harness-mesh
           	options = !strip
-          	source_x86_64 = agent-mesh-${VERSION}-x86_64.tar.gz::https://github.com/mcilvena/agent-mesh/releases/download/${TAG}/agent-mesh-x86_64-unknown-linux-musl.tar.gz
+          	source_x86_64 = harness-mesh-${VERSION}-x86_64.tar.gz::https://github.com/mcilvena/harness-mesh/releases/download/${TAG}/harness-mesh-x86_64-unknown-linux-musl.tar.gz
           	sha256sums_x86_64 = ${SHA256_LINUX_X64}
-          	source_aarch64 = agent-mesh-${VERSION}-aarch64.tar.gz::https://github.com/mcilvena/agent-mesh/releases/download/${TAG}/agent-mesh-aarch64-unknown-linux-musl.tar.gz
+          	source_aarch64 = harness-mesh-${VERSION}-aarch64.tar.gz::https://github.com/mcilvena/harness-mesh/releases/download/${TAG}/harness-mesh-aarch64-unknown-linux-musl.tar.gz
           	sha256sums_aarch64 = ${SHA256_LINUX_ARM64}
 
-          pkgname = agent-mesh-bin
+          pkgname = harness-mesh-bin
           EOF
 
           git config user.name "${AUR_USER_NAME}"
@@ -521,8 +521,8 @@ jobs:
           git add PKGBUILD .SRCINFO
 
           if git diff --cached --quiet; then
-            echo "::notice::AUR package agent-mesh-bin is already up to date for ${TAG}."
+            echo "::notice::AUR package harness-mesh-bin is already up to date for ${TAG}."
           else
-            git commit -m "Update agent-mesh-bin to ${VERSION}"
+            git commit -m "Update harness-mesh-bin to ${VERSION}"
             git push origin HEAD:master
           fi

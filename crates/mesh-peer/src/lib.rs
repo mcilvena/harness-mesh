@@ -1,4 +1,4 @@
-//! Agent Mesh peer daemon (`peerd`).
+//! Harness Mesh peer daemon (`peerd`).
 
 pub mod agents;
 pub mod artefacts;

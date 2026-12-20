@@ -39,7 +39,7 @@ pub fn render_login_page(error: Option<&str>) -> String {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Agent Mesh Hub — Sign In</title>
+  <title>Harness Mesh Hub — Sign In</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0f17'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%2306b6d4' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%236366f1'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/assets/styles.css">
   <script src="/assets/app.js" defer></script>
@@ -48,7 +48,7 @@ pub fn render_login_page(error: Option<&str>) -> String {
   <main class="login-shell">
     <form class="login-card" method="post" action="/login">
       <div>
-        <h1>Agent Mesh Hub</h1>
+        <h1>Harness Mesh Hub</h1>
         <p style="color:var(--text-muted);margin:6px 0 0;">Enter the operator UI token printed by <code>tracker serve</code>.</p>
       </div>
       {err_html}
@@ -79,7 +79,7 @@ pub fn render_dashboard(state: &TrackerState) -> String {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Agent Mesh Hub — {hub_id}</title>
+  <title>Harness Mesh Hub — {hub_id}</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b0f17'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%2306b6d4' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%236366f1'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/assets/styles.css">
   <script src="/assets/htmx.min.js"></script>
@@ -90,7 +90,7 @@ pub fn render_dashboard(state: &TrackerState) -> String {
   <div id="sse-root" class="app-shell" hx-ext="sse" sse-connect="/ui/sse">
     <header class="topbar">
       <div class="brand">
-        <h1 class="brand-title">Agent Mesh Hub</h1>
+        <h1 class="brand-title">Harness Mesh Hub</h1>
         <span class="brand-sub">{hub_id}</span>
         <span class="badge badge-blind" title="Tracker never receives prompts, outputs, or artefacts">prompt-blind</span>
       </div>
@@ -353,7 +353,7 @@ fn render_inspect_inner(state: &TrackerState, node_id: &str) -> String {
         let peer_count = state.peers.len();
         let crl_seq = state.crl_store.current_sequence();
         let uptime = state.started_at.elapsed().as_secs();
-        let cmd = format!("agent-mesh tracker status --hub {hub_id}");
+        let cmd = format!("harness-mesh tracker status --hub {hub_id}");
         return format!(
             r#"<div class="inspector-section">
   <div class="inspector-label">Hub Control Plane</div>
@@ -449,7 +449,7 @@ fn render_peer_inspector(card: &PeerCard) -> String {
         .map(|s| s.skill_id.as_str())
         .unwrap_or("<skill>");
     let snippet = escape_html(&format!(
-        "agent-mesh delegate --peer {} --skill {} --prompt \"...\"",
+        "harness-mesh delegate --peer {} --skill {} --prompt \"...\"",
         card.peer_id, first_skill
     ));
 
@@ -509,7 +509,7 @@ fn render_skill_inspector(card: &PeerCard, skill: &mesh_core::SkillDeclaration) 
             .join("")
     };
     let snippet = escape_html(&format!(
-        "agent-mesh delegate --skill {} --peer {} --prompt \"...\"",
+        "harness-mesh delegate --skill {} --peer {} --prompt \"...\"",
         skill.skill_id, card.peer_id
     ));
     let peer_node = escape_html(&format!("peer:{}", card.peer_id));
@@ -820,7 +820,7 @@ fn render_event_row(ev: &UiEvent) -> String {
 /// Renders the Playground tab HTML.
 pub fn render_playground(state: &TrackerState) -> String {
     if state.ui_caller_identity.is_none() {
-        let cmd = "agent-mesh tracker serve --ui-caller-identity <caller.toml>";
+        let cmd = "harness-mesh tracker serve --ui-caller-identity <caller.toml>";
         return format!(
             r#"<div class="panel" style="max-width:680px;">
   <div class="panel-header">

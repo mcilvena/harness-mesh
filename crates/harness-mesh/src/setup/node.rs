@@ -25,7 +25,7 @@ use crate::setup::{
 
 const EMBEDDED_SKILL_MD: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../skills/agent-mesh/SKILL.md"
+    "/../../skills/harness-mesh/SKILL.md"
 ));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,7 +58,7 @@ pub async fn run_setup_node<R: BufRead, W: Write>(
     writer: W,
 ) -> Result<SetupNodeResult> {
     let mut prompter = Prompter::new(reader, writer, args.yes);
-    prompter.println("=== Agent Mesh Node Setup ===")?;
+    prompter.println("=== Harness Mesh Node Setup ===")?;
 
     let config_dir = args.config_dir.clone().unwrap_or_else(default_config_dir);
     let base_state_dir = args.state_dir.clone().unwrap_or_else(default_state_dir);
@@ -428,20 +428,20 @@ pub async fn run_setup_node<R: BufRead, W: Write>(
         if cfg!(target_os = "linux")
             && !prompter.is_non_interactive()
             && prompter.ask_yes_no(
-                "Install systemd --user service (agent-mesh-peer.service)?",
+                "Install systemd --user service (harness-mesh-peer.service)?",
                 false,
             )?
         {
             let unit_dir = default_systemd_user_dir();
             std::fs::create_dir_all(&unit_dir)
                 .with_context(|| format!("failed to create {}", unit_dir.display()))?;
-            let unit_path = unit_dir.join("agent-mesh-peer.service");
+            let unit_path = unit_dir.join("harness-mesh-peer.service");
             let unit_contents =
                 build_peer_systemd_unit(peer_config_path.as_ref().expect("cfg path"));
             std::fs::write(&unit_path, unit_contents)
                 .with_context(|| format!("failed to write {}", unit_path.display()))?;
             prompter.println(&format!(
-                "Wrote systemd unit: {}\n  Enable & start with:\n    systemctl --user daemon-reload && systemctl --user enable --now agent-mesh-peer",
+                "Wrote systemd unit: {}\n  Enable & start with:\n    systemctl --user daemon-reload && systemctl --user enable --now harness-mesh-peer",
                 unit_path.display()
             ))?;
             systemd_unit_path = Some(unit_path);
@@ -450,7 +450,7 @@ pub async fn run_setup_node<R: BufRead, W: Write>(
 
     // 4. Offer to install SKILL.md.
     let mut skill_md_path = None;
-    if prompter.ask_yes_no("Install agent-mesh SKILL.md for coding harnesses?", true)? {
+    if prompter.ask_yes_no("Install harness-mesh SKILL.md for coding harnesses?", true)? {
         let default_dest = default_skill_install_path();
         let dest_str = prompter.ask_string(
             "SKILL.md destination path",
@@ -504,15 +504,18 @@ pub async fn run_setup_node<R: BufRead, W: Write>(
     prompter.print_blank()?;
     if let Some(ref p) = peer_config_path {
         prompter.println("Start the peer daemon:")?;
-        prompter.println(&format!("  agent-mesh peer serve --config {}", p.display()))?;
+        prompter.println(&format!(
+            "  harness-mesh peer serve --config {}",
+            p.display()
+        ))?;
     }
     prompter.println("Smoke-test discovery & delegation:")?;
     prompter.println(&format!(
-        "  agent-mesh discover --identity {}",
+        "  harness-mesh discover --identity {}",
         bundle_path.display()
     ))?;
     prompter.println(&format!(
-        "  agent-mesh delegate --identity {} --skill echo-test \"hello mesh\"",
+        "  harness-mesh delegate --identity {} --skill echo-test \"hello mesh\"",
         bundle_path.display()
     ))?;
 
@@ -573,11 +576,11 @@ fn resolve_or_acquire_bundle<R: BufRead, W: Write>(
         prompter.println("No peer identity bundle found and no local Cluster CA detected.")?;
         prompter.println("On your server/admin machine, run:")?;
         prompter.println(&format!(
-            "  agent-mesh cert issue {suggested_id} --ca-dir ~/.config/agent-mesh/ca --tracker-url https://<server-ip>:7420 --out {suggested_id}.toml"
+            "  harness-mesh cert issue {suggested_id} --ca-dir ~/.config/harness-mesh/ca --tracker-url https://<server-ip>:7420 --out {suggested_id}.toml"
         ))?;
         prompter.println("Then copy it to this machine and harden permissions:")?;
         prompter.println(&format!(
-            "  scp <admin-host>:{suggested_id}.toml ~/.config/agent-mesh/bundles/{suggested_id}.toml && chmod 600 ~/.config/agent-mesh/bundles/{suggested_id}.toml"
+            "  scp <admin-host>:{suggested_id}.toml ~/.config/harness-mesh/bundles/{suggested_id}.toml && chmod 600 ~/.config/harness-mesh/bundles/{suggested_id}.toml"
         ))?;
         if prompter.is_non_interactive() {
             bail!(

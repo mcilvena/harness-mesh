@@ -1,6 +1,6 @@
-# Contributing to agent-mesh
+# Contributing to harness-mesh
 
-Thank you for your interest in contributing to `agent-mesh`!
+Thank you for your interest in contributing to `harness-mesh`!
 
 ## Development Setup
 
@@ -10,14 +10,14 @@ Thank you for your interest in contributing to `agent-mesh`!
   ```bash
   rustup component add rustfmt clippy
   ```
-- **No OpenSSL required:** `agent-mesh` uses pure-Rust `rustls` (`ring`).
+- **No OpenSSL required:** `harness-mesh` uses pure-Rust `rustls` (`ring`).
 
 ### Workspace Layout
 
 - `crates/mesh-core` — shared wire types, identity bundle & config parsing, mTLS/CA/CRL primitives, trace envelopes
 - `crates/mesh-tracker` — zero-DB control-plane WebSocket tracker, CRL distribution, and htmx status UI
 - `crates/mesh-peer` — peer daemon, task execution, peer-to-peer artefact transfer, local Unix socket IPC, and headless CLI drivers
-- `crates/agent-mesh` — unified CLI binary (`agent-mesh`), setup wizards, and CA management
+- `crates/harness-mesh` — unified CLI binary (`harness-mesh`), setup wizards, and CA management
 
 ### Common Commands
 
