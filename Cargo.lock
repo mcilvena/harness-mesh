@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "harness-mesh"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "bytes",
@@ -1250,7 +1250,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "mesh-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "ed25519-dalek",
@@ -1275,7 +1275,7 @@ dependencies = [
 
 [[package]]
 name = "mesh-peer"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1306,7 +1306,7 @@ dependencies = [
 
 [[package]]
 name = "mesh-tracker"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "axum",
