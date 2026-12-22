@@ -79,13 +79,12 @@ impl LiveAgentRegistry {
         let _ = self.card_tx.send(next);
     }
 
-    /// Returns `true` if a live agent is currently waiting or registered for `skill_id`.
+    /// Returns `true` if any live agent is registered for `skill_id`, whether it is
+    /// waiting for work or busy with a task. This decides whether the skill exists;
+    /// use [`Self::claim_waiter`] to find out whether an agent is free right now.
     pub async fn has_live_skill(&self, skill_id: &str) -> bool {
         let inner = self.inner.lock().await;
-        inner
-            .agents
-            .values()
-            .any(|e| e.skill_id == skill_id && e.waiter.is_some())
+        inner.agents.values().any(|e| e.skill_id == skill_id)
     }
 
     /// Claims a currently-waiting live agent for `skill_id`, returning `(agent_id, dispatch_tx, timeout_secs)`.

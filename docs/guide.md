@@ -43,7 +43,7 @@ The node wizard:
 1. Selects **Executing peer + caller** (default) or **Caller only** (`--caller-only`, for laptops that only invoke `discover` / `delegate` without running `peer serve`).
 2. Loads or imports your `0600` identity bundle (prompting for `tracker_url` if missing).
 3. For executing peers, writes `~/.config/harness-mesh/peer.toml` (listen address `0.0.0.0:7421`, advertised `https://` endpoint, state dir `~/.local/state/harness-mesh`, concurrency, tags) and guides you through enabling `echo-test`, auto-detected `claude-code`, `codex`, `antigravity` (`agy`), or custom `command` skills.
-4. Optionally installs `~/.agents/skills/harness-mesh/SKILL.md` so local AI harnesses can use `harness-mesh` automatically, and optionally installs `harness-mesh-peer.service` (`systemd --user`) or starts `peer serve` immediately.
+4. Optionally installs `~/.agents/skills/harness-mesh/SKILL.md` (override with `--skill-path`) so local AI harnesses can use `harness-mesh` automatically, and optionally installs `harness-mesh-peer.service` (`systemd --user`) or starts `peer serve` immediately.
 
 Non-interactive caller-only example:
 

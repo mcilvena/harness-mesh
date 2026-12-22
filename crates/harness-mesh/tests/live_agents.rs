@@ -374,3 +374,182 @@ async fn live_agents_same_peer_discovery_qa_artefacts_loop_and_unregister() {
     peer_handle.abort();
     tracker_handle.abort();
 }
+
+/// A skill whose only live agent is busy must be reported as busy (so callers can
+/// retry or try another peer), never as an unknown skill.
+#[tokio::test]
+async fn busy_live_agent_rejects_busy_not_unknown_skill() {
+    let dir = TempDir::new().unwrap();
+    let (ca, _crl) = ca_init("dev").unwrap();
+
+    let tracker_port = free_port();
+    let peer_port = free_port();
+    let tracker_url = format!("https://127.0.0.1:{tracker_port}");
+
+    let tracker_bundle = cert_issue(&ca, "dev", None, CertRole::Hub, None, 30, None)
+        .unwrap()
+        .bundle;
+    let tracker_bundle_path = dir.path().join("tracker.toml");
+    tracker_bundle.save_toml(&tracker_bundle_path).unwrap();
+
+    let peer_bundle = cert_issue(
+        &ca,
+        "dev",
+        Some("busy-peer"),
+        CertRole::Peer,
+        None,
+        30,
+        Some(&tracker_url),
+    )
+    .unwrap()
+    .bundle;
+    let peer_bundle_path = dir.path().join("busy-peer.toml");
+    peer_bundle.save_toml(&peer_bundle_path).unwrap();
+
+    let tracker = TrackerServer::bind(
+        TrackerConfig {
+            listen_addr: format!("127.0.0.1:{tracker_port}"),
+            identity_file: tracker_bundle_path,
+            crl_path: None,
+            ping_interval_secs: 5,
+            eviction_timeout_secs: 15,
+            ui_listen_addr: None,
+            ui_token: None,
+            ui_caller_identity: None,
+        },
+        tracker_bundle,
+    )
+    .await
+    .unwrap();
+    let tracker_handle = tokio::spawn(async move {
+        let _ = tracker.serve().await;
+    });
+
+    let state_dir = dir.path().join("peer-state");
+    let sock_path = state_dir.join("local.sock");
+    let peer_cfg = PeerConfig {
+        identity_file: peer_bundle_path.clone(),
+        listen_addr: format!("127.0.0.1:{peer_port}"),
+        advertise_endpoint: format!("https://127.0.0.1:{peer_port}"),
+        state_dir,
+        max_concurrency: 4,
+        tags: vec![],
+        input_timeout_secs: 30,
+        artefact_retention_secs: 3600,
+        max_artefact_bytes: DEFAULT_MAX_ARTEFACT_BYTES,
+        auto_discover_agents: false,
+        agent_dirs: vec![],
+        local_socket: Some(sock_path.clone()),
+        skills: vec![],
+    };
+    let (ready_tx, ready_rx) = oneshot::channel();
+    let peer_handle = tokio::spawn(async move {
+        let _ = mesh_peer::serve(peer_cfg, peer_bundle, Some(ready_tx)).await;
+    });
+    tokio::time::timeout(Duration::from_secs(5), ready_rx)
+        .await
+        .unwrap()
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+
+    // One live agent for `solo-skill`, with no on-demand fallback in peer.toml.
+    let sock_for_listen = sock_path.clone();
+    let listen_task = tokio::spawn(async move {
+        handle_agent_listen(
+            "solo-skill",
+            Some("solo-agent"),
+            "Only agent for this skill",
+            &[],
+            Some(60),
+            Some(&sock_for_listen),
+        )
+        .await
+    });
+
+    let mut saw_live = false;
+    for _ in 0..20 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let disc = handle_discover(
+            &peer_bundle_path,
+            Some("solo-skill"),
+            None,
+            &[],
+            false,
+            Some(&tracker_url),
+            true,
+        )
+        .await
+        .unwrap();
+        let peers: Vec<PeerCard> = serde_json::from_str(&disc.stdout).unwrap();
+        if !peers.is_empty() {
+            saw_live = true;
+            break;
+        }
+    }
+    assert!(saw_live, "live solo-skill did not appear on tracker");
+
+    // First delegate occupies the only agent.
+    let out_dir = dir.path().join("caller-out");
+    let (bundle_1, tracker_1, out_1) = (
+        peer_bundle_path.clone(),
+        tracker_url.clone(),
+        out_dir.clone(),
+    );
+    let first = tokio::spawn(async move {
+        handle_delegate(
+            &bundle_1,
+            "solo-skill",
+            Some("caller-a"),
+            None,
+            &[],
+            "30s",
+            Some(&out_1),
+            Some(&tracker_1),
+            "first task",
+        )
+        .await
+    });
+    let assigned_outcome = tokio::time::timeout(Duration::from_secs(5), listen_task)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    let assigned: Value = serde_json::from_str(&assigned_outcome.stdout).unwrap();
+    let task_id = assigned["task_id"].as_str().unwrap().to_string();
+
+    // Second delegate while the agent is busy: busy, not unknown.
+    let second = handle_delegate(
+        &peer_bundle_path,
+        "solo-skill",
+        Some("caller-b"),
+        None,
+        &[],
+        "30s",
+        Some(&out_dir),
+        Some(&tracker_url),
+        "second task",
+    )
+    .await
+    .unwrap();
+    assert_ne!(second.exit_code, 0);
+    let second_json: Value = serde_json::from_str(&second.stdout).unwrap();
+    assert_eq!(
+        second_json["error_code"], "BUSY_EXHAUSTED",
+        "expected busy rejection, got: {}",
+        second.stdout
+    );
+
+    // The first task still completes normally.
+    handle_agent_respond(&task_id, "done", Some(&sock_path))
+        .await
+        .unwrap();
+    let first_outcome = tokio::time::timeout(Duration::from_secs(5), first)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert_eq!(first_outcome.exit_code, 0);
+
+    peer_handle.abort();
+    tracker_handle.abort();
+}
