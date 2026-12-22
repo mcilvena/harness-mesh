@@ -91,6 +91,7 @@ fn make_peer_config(
         advertise_endpoint: format!("https://127.0.0.1:{port}"),
         state_dir,
         max_concurrency: 1,
+        max_queue_per_skill: 8,
         tags: vec![tag.to_string()],
         input_timeout_secs: 60,
         artefact_retention_secs: 3600,

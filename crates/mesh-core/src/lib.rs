@@ -32,6 +32,6 @@ pub use tls::{
 pub use types::{
     ArtefactDirection, ArtefactMeta, ArtefactRef, AuditEvent, CertRole, PeerCard, PeerIdentity,
     PeerStatus, SkillDeclaration, SkillMode, SkillVisibility, TaskState, TaskTelemetryEvent,
-    TraceEnvelope, DEFAULT_MAX_ARTEFACT_BYTES, DEFAULT_MAX_DEPTH, DEFAULT_TIMEOUT_SECS,
-    PROTOCOL_WS_V1,
+    TraceEnvelope, DEFAULT_MAX_ARTEFACT_BYTES, DEFAULT_MAX_DEPTH, DEFAULT_MAX_QUEUE_PER_SKILL,
+    DEFAULT_TIMEOUT_SECS, PROTOCOL_WS_V1,
 };

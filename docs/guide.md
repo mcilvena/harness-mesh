@@ -132,6 +132,18 @@ Open two `agy`, `claude`, or `codex` sessions on the same or different machines:
    harness-mesh delegate --skill rust-review --from caller-1 "Review src/lib.rs"
    ```
 
+#### Queued tasks when live agents are busy
+
+Several agents can listen on the same skill (different `--name`s); each task goes to whichever one is waiting. When every live agent for a skill is busy and the skill has no on-demand fallback in `peer.toml`, the peer **queues** the task instead of rejecting it:
+
+- The task stays `SUBMITTED` and the caller's `delegate` keeps waiting, printing `queued: … (N task(s) ahead)` on stderr.
+- The next agent to run `agent listen` for that skill gets the oldest queued task. Queued tasks hold no concurrency slot while they wait, but need one to start.
+- A queued task that reaches its `deadline_at` (the caller's `--timeout`) fails with `DEADLINE_EXPIRED`; `cancel` removes it from the queue. Neither is ever handed to an agent afterwards.
+- Up to `max_queue_per_skill` tasks (default `8`) wait per skill; past that, or with `max_queue_per_skill = 0`, the peer answers `REJECTED_BUSY` and the caller tries the next peer.
+- The queue is held in memory: restarting `peer serve` drops queued tasks.
+
+Busy *slots* (`max_concurrency` reached) are not queued: the peer still answers `REJECTED_BUSY` so the caller can fail over to another peer.
+
 ### On-Demand Headless Spawning & Auto-Discovered Markdown Agents
 
 If no live listener is waiting for a requested skill, `peer serve` spawns the configured driver (`antigravity`, `claude-code`, `codex`, or `command`) from `peer.toml`, or from auto-discovered Markdown agent definitions (`*.md`) in:
@@ -177,6 +189,7 @@ listen_addr = "0.0.0.0:7421"
 advertise_endpoint = "https://100.64.0.12:7421"
 state_dir = "/home/user/.local/state/harness-mesh"
 max_concurrency = 2
+max_queue_per_skill = 8
 tags = ["os=linux", "gpu=true"]
 input_timeout_secs = 300
 artefact_retention_secs = 86400
@@ -193,6 +206,7 @@ agent_dirs = []
 | `advertise_endpoint` | *(required)* | Reachable `https://` URL advertised to the tracker. |
 | `state_dir` | *(required)* | Directory for `tasks/<id>/{in,out}`, JSONL audit logs, `crl.json`, and default `local.sock`. |
 | `max_concurrency` | `2` | Maximum simultaneous executing tasks before returning `REJECTED_BUSY`. |
+| `max_queue_per_skill` | `8` | Tasks held per live skill while every live agent for it is busy (see [Queued tasks](#queued-tasks-when-live-agents-are-busy)). `0` turns queueing off. |
 | `tags` | `[]` | Repeatable `k=v` metadata tags advertised in `PeerCard`. |
 | `input_timeout_secs` | `300` | Seconds a parked `INPUT_REQUIRED` task waits for `reply` before cancelling. |
 | `artefact_retention_secs` | `86400` | Retention window before per-task staging directories are garbage-collected. |

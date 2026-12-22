@@ -817,7 +817,13 @@ async fn drive_task_ws(
                     artifacts,
                     ..
                 } => match state {
-                    TaskState::Submitted | TaskState::Working => {}
+                    TaskState::Submitted => {
+                        // The peer queued the task behind busy live agents.
+                        if let Some(m) = message.as_deref() {
+                            eprintln!("{m}");
+                        }
+                    }
+                    TaskState::Working => {}
                     TaskState::RejectedBusy => return Ok(WsOutcome::Busy),
                     TaskState::InputRequired => {
                         let out = InputRequiredOutput {

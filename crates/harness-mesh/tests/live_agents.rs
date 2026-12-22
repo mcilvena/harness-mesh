@@ -15,7 +15,7 @@ use harness_mesh::agent_cmd::{
     handle_agent_ask, handle_agent_list, handle_agent_listen, handle_agent_respond,
     handle_agent_unregister,
 };
-use harness_mesh::client::{handle_delegate, handle_discover, handle_reply};
+use harness_mesh::client::{handle_cancel, handle_delegate, handle_discover, handle_reply};
 
 fn free_port() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -86,6 +86,7 @@ async fn live_agents_same_peer_discovery_qa_artefacts_loop_and_unregister() {
         advertise_endpoint: format!("https://127.0.0.1:{peer_port}"),
         state_dir: state_dir.clone(),
         max_concurrency: 2,
+        max_queue_per_skill: 8,
         tags: vec!["os=linux".to_string()],
         input_timeout_secs: 30,
         artefact_retention_secs: 3600,
@@ -375,13 +376,29 @@ async fn live_agents_same_peer_discovery_qa_artefacts_loop_and_unregister() {
     tracker_handle.abort();
 }
 
-/// A skill whose only live agent is busy must be reported as busy (so callers can
-/// retry or try another peer), never as an unknown skill.
-#[tokio::test]
-async fn busy_live_agent_rejects_busy_not_unknown_skill() {
+struct SoloMesh {
+    _dir: TempDir,
+    tracker_url: String,
+    bundle: std::path::PathBuf,
+    sock: std::path::PathBuf,
+    out_dir: std::path::PathBuf,
+    state_dir: std::path::PathBuf,
+    handles: Vec<tokio::task::JoinHandle<()>>,
+}
+
+impl Drop for SoloMesh {
+    fn drop(&mut self) {
+        for h in &self.handles {
+            h.abort();
+        }
+    }
+}
+
+/// Tracker plus one peer with no on-demand skills, so `solo-skill` exists only while
+/// a live agent is registered for it.
+async fn start_solo_mesh(max_queue_per_skill: u32) -> SoloMesh {
     let dir = TempDir::new().unwrap();
     let (ca, _crl) = ca_init("dev").unwrap();
-
     let tracker_port = free_port();
     let peer_port = free_port();
     let tracker_url = format!("https://127.0.0.1:{tracker_port}");
@@ -391,11 +408,10 @@ async fn busy_live_agent_rejects_busy_not_unknown_skill() {
         .bundle;
     let tracker_bundle_path = dir.path().join("tracker.toml");
     tracker_bundle.save_toml(&tracker_bundle_path).unwrap();
-
     let peer_bundle = cert_issue(
         &ca,
         "dev",
-        Some("busy-peer"),
+        Some("solo-peer"),
         CertRole::Peer,
         None,
         30,
@@ -403,8 +419,8 @@ async fn busy_live_agent_rejects_busy_not_unknown_skill() {
     )
     .unwrap()
     .bundle;
-    let peer_bundle_path = dir.path().join("busy-peer.toml");
-    peer_bundle.save_toml(&peer_bundle_path).unwrap();
+    let bundle = dir.path().join("solo-peer.toml");
+    peer_bundle.save_toml(&bundle).unwrap();
 
     let tracker = TrackerServer::bind(
         TrackerConfig {
@@ -426,20 +442,21 @@ async fn busy_live_agent_rejects_busy_not_unknown_skill() {
     });
 
     let state_dir = dir.path().join("peer-state");
-    let sock_path = state_dir.join("local.sock");
+    let sock = state_dir.join("local.sock");
     let peer_cfg = PeerConfig {
-        identity_file: peer_bundle_path.clone(),
+        identity_file: bundle.clone(),
         listen_addr: format!("127.0.0.1:{peer_port}"),
         advertise_endpoint: format!("https://127.0.0.1:{peer_port}"),
-        state_dir,
+        state_dir: state_dir.clone(),
         max_concurrency: 4,
+        max_queue_per_skill,
         tags: vec![],
         input_timeout_secs: 30,
         artefact_retention_secs: 3600,
         max_artefact_bytes: DEFAULT_MAX_ARTEFACT_BYTES,
         auto_discover_agents: false,
         agent_dirs: vec![],
-        local_socket: Some(sock_path.clone()),
+        local_socket: Some(sock.clone()),
         skills: vec![],
     };
     let (ready_tx, ready_rx) = oneshot::channel();
@@ -452,104 +469,277 @@ async fn busy_live_agent_rejects_busy_not_unknown_skill() {
         .unwrap();
     tokio::time::sleep(Duration::from_millis(200)).await;
 
-    // One live agent for `solo-skill`, with no on-demand fallback in peer.toml.
-    let sock_for_listen = sock_path.clone();
-    let listen_task = tokio::spawn(async move {
+    let out_dir = dir.path().join("caller-out");
+    SoloMesh {
+        _dir: dir,
+        tracker_url,
+        bundle,
+        sock,
+        out_dir,
+        state_dir,
+        handles: vec![tracker_handle, peer_handle],
+    }
+}
+
+/// Starts `agent listen` for `solo-skill` as `solo-agent`.
+fn spawn_solo_listen(
+    mesh: &SoloMesh,
+) -> tokio::task::JoinHandle<anyhow::Result<harness_mesh::output::CliOutcome>> {
+    let sock = mesh.sock.clone();
+    tokio::spawn(async move {
         handle_agent_listen(
             "solo-skill",
             Some("solo-agent"),
             "Only agent for this skill",
             &[],
             Some(60),
-            Some(&sock_for_listen),
+            Some(&sock),
         )
         .await
-    });
+    })
+}
 
-    let mut saw_live = false;
+/// Waits until the tracker lists `solo-skill`.
+async fn wait_for_solo_skill(mesh: &SoloMesh) {
     for _ in 0..20 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         let disc = handle_discover(
-            &peer_bundle_path,
+            &mesh.bundle,
             Some("solo-skill"),
             None,
             &[],
             false,
-            Some(&tracker_url),
+            Some(&mesh.tracker_url),
             true,
         )
         .await
         .unwrap();
         let peers: Vec<PeerCard> = serde_json::from_str(&disc.stdout).unwrap();
         if !peers.is_empty() {
-            saw_live = true;
-            break;
+            return;
         }
     }
-    assert!(saw_live, "live solo-skill did not appear on tracker");
+    panic!("live solo-skill did not appear on tracker");
+}
 
-    // First delegate occupies the only agent.
-    let out_dir = dir.path().join("caller-out");
-    let (bundle_1, tracker_1, out_1) = (
-        peer_bundle_path.clone(),
-        tracker_url.clone(),
-        out_dir.clone(),
+/// Runs `delegate solo-skill` in the background.
+fn spawn_solo_delegate(
+    mesh: &SoloMesh,
+    caller: &str,
+    timeout: &str,
+    prompt: &str,
+) -> tokio::task::JoinHandle<anyhow::Result<harness_mesh::output::CliOutcome>> {
+    let (bundle, tracker, out) = (
+        mesh.bundle.clone(),
+        mesh.tracker_url.clone(),
+        mesh.out_dir.clone(),
     );
-    let first = tokio::spawn(async move {
+    let (caller, timeout, prompt) = (caller.to_string(), timeout.to_string(), prompt.to_string());
+    tokio::spawn(async move {
         handle_delegate(
-            &bundle_1,
+            &bundle,
             "solo-skill",
-            Some("caller-a"),
+            Some(&caller),
             None,
             &[],
-            "30s",
-            Some(&out_1),
-            Some(&tracker_1),
-            "first task",
+            &timeout,
+            Some(&out),
+            Some(&tracker),
+            &prompt,
         )
         .await
-    });
-    let assigned_outcome = tokio::time::timeout(Duration::from_secs(5), listen_task)
+    })
+}
+
+/// Awaits a listener and returns the task it was assigned.
+async fn assigned_task(
+    listen: tokio::task::JoinHandle<anyhow::Result<harness_mesh::output::CliOutcome>>,
+) -> Value {
+    let outcome = tokio::time::timeout(Duration::from_secs(5), listen)
+        .await
+        .expect("listener was not assigned a task")
+        .unwrap()
+        .unwrap();
+    let v: Value = serde_json::from_str(&outcome.stdout).unwrap();
+    assert_eq!(v["status"], "task_assigned");
+    v
+}
+
+/// While the only live agent for a skill is busy, further tasks wait in the peer's
+/// queue and are handed over, oldest first, as the agent frees up. A queued task
+/// whose deadline passes is dropped from the queue and never dispatched.
+#[tokio::test]
+async fn busy_live_agent_queues_tasks_until_it_frees_up() {
+    let mesh = start_solo_mesh(8).await;
+    let listen = spawn_solo_listen(&mesh);
+    wait_for_solo_skill(&mesh).await;
+
+    // A occupies the agent.
+    let first = spawn_solo_delegate(&mesh, "caller-a", "30s", "first task");
+    let a = assigned_task(listen).await;
+    assert_eq!(a["prompt"], "first task");
+
+    // B queues behind it; C queues with a deadline that runs out while waiting.
+    let second = spawn_solo_delegate(&mesh, "caller-b", "30s", "second task");
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let third = spawn_solo_delegate(&mesh, "caller-c", "1s", "expiring task");
+
+    let third_out = tokio::time::timeout(Duration::from_secs(5), third)
         .await
         .unwrap()
         .unwrap()
         .unwrap();
-    let assigned: Value = serde_json::from_str(&assigned_outcome.stdout).unwrap();
-    let task_id = assigned["task_id"].as_str().unwrap().to_string();
+    assert_ne!(third_out.exit_code, 0);
+    let third_json: Value = serde_json::from_str(&third_out.stdout).unwrap();
+    assert_eq!(third_json["error_code"], "DEADLINE_EXPIRED");
+    assert!(!second.is_finished(), "second task should still be queued");
 
-    // Second delegate while the agent is busy: busy, not unknown.
-    let second = handle_delegate(
-        &peer_bundle_path,
-        "solo-skill",
-        Some("caller-b"),
-        None,
-        &[],
-        "30s",
-        Some(&out_dir),
-        Some(&tracker_url),
-        "second task",
-    )
-    .await
-    .unwrap();
-    assert_ne!(second.exit_code, 0);
-    let second_json: Value = serde_json::from_str(&second.stdout).unwrap();
+    // Finish A; the agent's next listen gets B, the oldest live queued task.
+    handle_agent_respond(a["task_id"].as_str().unwrap(), "a done", Some(&mesh.sock))
+        .await
+        .unwrap();
+    let first_out = tokio::time::timeout(Duration::from_secs(5), first)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert_eq!(first_out.exit_code, 0);
+
+    let b = assigned_task(spawn_solo_listen(&mesh)).await;
+    assert_eq!(b["prompt"], "second task");
+    assert_eq!(b["caller_agent_id"], "caller-b");
+    handle_agent_respond(b["task_id"].as_str().unwrap(), "b done", Some(&mesh.sock))
+        .await
+        .unwrap();
+    let second_out = tokio::time::timeout(Duration::from_secs(5), second)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert_eq!(second_out.exit_code, 0, "{}", second_out.stdout);
+    let second_json: Value = serde_json::from_str(&second_out.stdout).unwrap();
+    assert_eq!(second_json["output"], "b done");
+
+    // The expired task C must never reach the agent.
+    let idle = spawn_solo_listen(&mesh);
+    assert!(
+        tokio::time::timeout(Duration::from_millis(800), idle)
+            .await
+            .is_err(),
+        "expired queued task was dispatched"
+    );
+}
+
+/// With queueing off, a skill whose only live agent is busy is rejected as busy (so
+/// callers can try another peer), never as an unknown skill.
+#[tokio::test]
+async fn busy_live_agent_rejects_busy_when_queueing_is_off() {
+    let mesh = start_solo_mesh(0).await;
+    let listen = spawn_solo_listen(&mesh);
+    wait_for_solo_skill(&mesh).await;
+
+    let first = spawn_solo_delegate(&mesh, "caller-a", "30s", "first task");
+    let a = assigned_task(listen).await;
+
+    let second_out = spawn_solo_delegate(&mesh, "caller-b", "30s", "second task")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_ne!(second_out.exit_code, 0);
+    let second_json: Value = serde_json::from_str(&second_out.stdout).unwrap();
     assert_eq!(
         second_json["error_code"], "BUSY_EXHAUSTED",
         "expected busy rejection, got: {}",
-        second.stdout
+        second_out.stdout
     );
 
-    // The first task still completes normally.
-    handle_agent_respond(&task_id, "done", Some(&sock_path))
+    handle_agent_respond(a["task_id"].as_str().unwrap(), "done", Some(&mesh.sock))
         .await
         .unwrap();
-    let first_outcome = tokio::time::timeout(Duration::from_secs(5), first)
+    let first_out = tokio::time::timeout(Duration::from_secs(5), first)
         .await
         .unwrap()
         .unwrap()
         .unwrap();
-    assert_eq!(first_outcome.exit_code, 0);
+    assert_eq!(first_out.exit_code, 0);
+}
 
-    peer_handle.abort();
-    tracker_handle.abort();
+/// A queued task can be cancelled while it waits; it leaves the queue and is never
+/// handed to the agent.
+#[tokio::test]
+async fn queued_live_task_can_be_cancelled() {
+    let mesh = start_solo_mesh(8).await;
+    let listen = spawn_solo_listen(&mesh);
+    wait_for_solo_skill(&mesh).await;
+
+    let first = spawn_solo_delegate(&mesh, "caller-a", "30s", "first task");
+    let a = assigned_task(listen).await;
+    let a_id = a["task_id"].as_str().unwrap().to_string();
+
+    let second = spawn_solo_delegate(&mesh, "caller-b", "30s", "second task");
+    // The peer's per-task audit log is the only place the queued task's id shows up.
+    let mut b_id = None;
+    for _ in 0..30 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let found = std::fs::read_dir(mesh.state_dir.join("tasks"))
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter_map(|e| {
+                e.file_name()
+                    .to_str()?
+                    .strip_suffix(".jsonl")
+                    .map(str::to_string)
+            })
+            .find(|id| *id != a_id);
+        if let Some(id) = found {
+            let log =
+                std::fs::read_to_string(mesh.state_dir.join(format!("tasks/{id}.jsonl"))).unwrap();
+            assert!(
+                log.contains("\"SUBMITTED\""),
+                "queued task not SUBMITTED: {log}"
+            );
+            b_id = Some(id);
+            break;
+        }
+    }
+    let b_id = b_id.expect("queued task never appeared in the audit log");
+
+    let cancel = handle_cancel(
+        &mesh.bundle,
+        "solo-peer",
+        &b_id,
+        None,
+        Some(&mesh.tracker_url),
+        Some("changed my mind"),
+    )
+    .await
+    .unwrap();
+    assert_eq!(cancel.exit_code, 0, "{}", cancel.stdout);
+    let cancel_json: Value = serde_json::from_str(&cancel.stdout).unwrap();
+    assert_eq!(cancel_json["status"], "cancelled");
+
+    let second_out = tokio::time::timeout(Duration::from_secs(5), second)
+        .await
+        .expect("cancelled delegate did not return")
+        .unwrap()
+        .unwrap();
+    assert_ne!(second_out.exit_code, 0);
+
+    handle_agent_respond(&a_id, "a done", Some(&mesh.sock))
+        .await
+        .unwrap();
+    let first_out = tokio::time::timeout(Duration::from_secs(5), first)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert_eq!(first_out.exit_code, 0);
+
+    let idle = spawn_solo_listen(&mesh);
+    assert!(
+        tokio::time::timeout(Duration::from_millis(800), idle)
+            .await
+            .is_err(),
+        "cancelled queued task was dispatched"
+    );
 }

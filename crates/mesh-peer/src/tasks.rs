@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -41,6 +41,8 @@ struct TaskRecord {
     park_epoch: u64,
     cancel_tx: Option<oneshot::Sender<String>>,
     input_timeout_abort: Option<tokio::task::AbortHandle>,
+    /// Deadline timer for a task waiting in the live queue (state `SUBMITTED`).
+    queue_expiry: Option<tokio::task::AbortHandle>,
     subscribers: Vec<mpsc::UnboundedSender<PeerWsMessage>>,
 }
 
@@ -49,6 +51,17 @@ impl TaskRecord {
         self.subscribers.retain(|tx| tx.send(msg.clone()).is_ok());
     }
 }
+
+/// A task accepted for a live skill while every live agent for it was busy. It holds
+/// no concurrency slot until the queue pump hands it to an agent.
+struct QueuedLiveTask {
+    task_id: Uuid,
+    record: Arc<Mutex<TaskRecord>>,
+    prompt: String,
+}
+
+/// Per-skill FIFO of [`QueuedLiveTask`]s.
+type LiveQueue = HashMap<String, VecDeque<QueuedLiveTask>>;
 
 #[derive(Clone)]
 pub struct TaskManager {
@@ -61,6 +74,8 @@ pub struct TaskManager {
     live_agents: LiveAgentRegistry,
     card_tx: watch::Sender<u64>,
     tasks: Arc<DashMap<Uuid, Arc<Mutex<TaskRecord>>>>,
+    /// Lock order: `live_queue` before any `TaskRecord` lock, never the reverse.
+    live_queue: Arc<Mutex<LiveQueue>>,
     load_state: Arc<Mutex<LoadSnapshot>>,
     load_tx: watch::Sender<LoadSnapshot>,
     task_event_tx: broadcast::Sender<TaskTelemetryEvent>,
@@ -105,6 +120,7 @@ impl TaskManager {
             live_agents,
             card_tx,
             tasks: Arc::new(DashMap::new()),
+            live_queue: Arc::new(Mutex::new(HashMap::new())),
             load_state: Arc::new(Mutex::new(initial)),
             load_tx,
             task_event_tx,
@@ -122,6 +138,19 @@ impl TaskManager {
 
     pub fn live_agents(&self) -> LiveAgentRegistry {
         self.live_agents.clone()
+    }
+
+    /// Starts the background pump that hands queued live tasks to agents as they free
+    /// up. It runs whenever an agent starts listening or a concurrency slot is released.
+    pub fn start_queue_pump(&self) {
+        let mgr = self.clone();
+        let ready = self.live_agents.waiter_ready();
+        tokio::spawn(async move {
+            loop {
+                ready.notified().await;
+                mgr.pump_live_queue().await;
+            }
+        });
     }
 
     pub async fn peer_card(&self) -> PeerCard {
@@ -170,7 +199,14 @@ impl TaskManager {
         true
     }
 
+    /// Releases a slot and wakes the queue pump, which may now start a queued task.
     async fn release_slot(&self) {
+        self.release_slot_quiet().await;
+        self.live_agents.waiter_ready().notify_one();
+    }
+
+    /// Releases a slot without waking the queue pump (used by the pump itself).
+    async fn release_slot_quiet(&self) {
         let mut guard = self.load_state.lock().await;
         guard.active_tasks = guard.active_tasks.saturating_sub(1);
         if guard.status != PeerStatus::Draining {
@@ -386,10 +422,47 @@ impl TaskManager {
             return;
         }
 
-        let claimed_live = self.live_agents.claim_waiter(&skill_id, task_id).await;
+        // Tasks already queued for this skill go first: a new arrival must not claim
+        // an agent that just freed up ahead of them.
+        let queue_waiting = on_demand_skill.is_none()
+            && self
+                .live_queue
+                .lock()
+                .await
+                .get(&skill_id)
+                .is_some_and(|q| !q.is_empty());
+        let claimed_live = if queue_waiting {
+            None
+        } else {
+            self.live_agents.claim_waiter(&skill_id, task_id).await
+        };
         if claimed_live.is_none() && on_demand_skill.is_none() {
             self.release_slot().await;
-            let msg = format!("every live agent for skill '{skill_id}' is busy");
+            let outbound = match self
+                .enqueue_live(
+                    task_id,
+                    &caller_peer_id,
+                    caller_agent_id.clone(),
+                    &skill_id,
+                    &candidate_agent_id,
+                    trace.clone(),
+                    attachments.clone(),
+                    prompt,
+                    outbound,
+                )
+                .await
+            {
+                Ok(()) => return,
+                Err(outbound) => outbound,
+            };
+            let msg = if self.config.max_queue_per_skill == 0 {
+                format!("every live agent for skill '{skill_id}' is busy")
+            } else {
+                format!(
+                    "every live agent for skill '{skill_id}' is busy and its queue of {} is full",
+                    self.config.max_queue_per_skill
+                )
+            };
             self.emit_telemetry(
                 task_id,
                 &trace,
@@ -447,6 +520,7 @@ impl TaskManager {
             park_epoch: 0,
             cancel_tx: None,
             input_timeout_abort: None,
+            queue_expiry: None,
             subscribers: vec![outbound],
         }));
         self.tasks.insert(task_id, record.clone());
@@ -645,6 +719,7 @@ impl TaskManager {
 
         let reason_str = reason.unwrap_or_else(|| "Caller cancelled task".to_string());
 
+        let mut queued_skill = None;
         let parked_cancel = {
             let mut rec = record.lock().await;
             if rec.caller_peer_id != caller_peer_id {
@@ -694,9 +769,35 @@ impl TaskManager {
                         duration_ms,
                     ))
                 }
+                TaskState::Submitted => {
+                    queued_skill = Some(rec.skill_id.clone());
+                    None
+                }
                 _ => None,
             }
         };
+
+        if let Some(skill_id) = queued_skill {
+            if self
+                .drop_queued(
+                    &skill_id,
+                    task_id,
+                    TaskState::Cancelled,
+                    None,
+                    &reason_str,
+                    true,
+                )
+                .await
+            {
+                return;
+            }
+            // The pump handed it to an agent in the meantime: cancel the running task.
+            let mut rec = record.lock().await;
+            if let Some(tx) = rec.cancel_tx.take() {
+                let _ = tx.send(reason_str);
+            }
+            return;
+        }
 
         if let Some((trace_id, skill_id, duration_ms)) = parked_cancel {
             self.live_agents.finish_task(task_id, false).await;
@@ -719,6 +820,270 @@ impl TaskManager {
                 Some(duration_ms),
                 vec![],
                 Some(reason_str),
+            )
+            .await;
+        }
+    }
+
+    /// Holds a task for a live skill whose agents are all busy. Returns the caller's
+    /// channel back when queueing is off or the skill's queue is full.
+    #[allow(clippy::too_many_arguments)]
+    async fn enqueue_live(
+        &self,
+        task_id: Uuid,
+        caller_peer_id: &str,
+        caller_agent_id: Option<String>,
+        skill_id: &str,
+        candidate_agent_id: &str,
+        trace: TraceEnvelope,
+        attachments: Vec<ArtefactRef>,
+        prompt: String,
+        outbound: mpsc::UnboundedSender<PeerWsMessage>,
+    ) -> Result<(), mpsc::UnboundedSender<PeerWsMessage>> {
+        let cap = self.config.max_queue_per_skill as usize;
+        let mut queue = self.live_queue.lock().await;
+        let ahead = queue.get(skill_id).map_or(0, VecDeque::len);
+        if ahead >= cap {
+            return Err(outbound);
+        }
+
+        let remaining = (trace.deadline_at - Utc::now())
+            .to_std()
+            .unwrap_or(Duration::from_millis(1));
+        let trace_id = trace.trace_id.clone();
+        let record = Arc::new(Mutex::new(TaskRecord {
+            task_id,
+            caller_peer_id: caller_peer_id.to_string(),
+            caller_agent_id,
+            skill_id: skill_id.to_string(),
+            target_agent_id: candidate_agent_id.to_string(),
+            mode: SkillMode::Live,
+            live_agent_id: None,
+            trace,
+            attachments,
+            state: TaskState::Submitted,
+            harness_session_id: None,
+            created_at: Instant::now(),
+            park_epoch: 0,
+            cancel_tx: None,
+            input_timeout_abort: None,
+            queue_expiry: None,
+            subscribers: vec![outbound],
+        }));
+
+        let message = format!(
+            "queued: every live agent for skill '{skill_id}' is busy ({ahead} task(s) ahead)"
+        );
+        {
+            let mut rec = record.lock().await;
+            let mgr = self.clone();
+            let sid = skill_id.to_string();
+            let expiry = tokio::spawn(async move {
+                tokio::time::sleep(remaining).await;
+                mgr.drop_queued(
+                    &sid,
+                    task_id,
+                    TaskState::Failed,
+                    Some(ErrorCode::DeadlineExpired),
+                    "task deadline_at expired while queued",
+                    false,
+                )
+                .await;
+            });
+            rec.queue_expiry = Some(expiry.abort_handle());
+            rec.broadcast(PeerWsMessage::TaskStatus {
+                task_id,
+                state: TaskState::Submitted,
+                message: Some(message.clone()),
+                question: None,
+                result: None,
+                artifacts: vec![],
+            });
+            self.emit_record_telemetry(&rec, TaskState::Submitted, None, None);
+        }
+        self.tasks.insert(task_id, record.clone());
+        // Audit before the pump can see the task, so SUBMITTED is logged before WORKING.
+        self.write_audit(
+            task_id,
+            &trace_id,
+            caller_peer_id,
+            skill_id,
+            TaskState::Submitted,
+            None,
+            None,
+            vec![],
+            Some(message),
+        )
+        .await;
+        queue
+            .entry(skill_id.to_string())
+            .or_default()
+            .push_back(QueuedLiveTask {
+                task_id,
+                record,
+                prompt,
+            });
+        drop(queue);
+
+        tracing::info!(task_id = %task_id, skill = %skill_id, ahead, "task queued");
+        // An agent may have freed up while this task was being accepted.
+        self.live_agents.waiter_ready().notify_one();
+        Ok(())
+    }
+
+    /// Removes a task from the live queue and finishes it as `state`. Returns `false`
+    /// if it was no longer queued (already handed to an agent, or already finished).
+    async fn drop_queued(
+        &self,
+        skill_id: &str,
+        task_id: Uuid,
+        state: TaskState,
+        code: Option<ErrorCode>,
+        message: &str,
+        abort_expiry: bool,
+    ) -> bool {
+        let item = {
+            let mut queue = self.live_queue.lock().await;
+            let Some(q) = queue.get_mut(skill_id) else {
+                return false;
+            };
+            let Some(pos) = q.iter().position(|t| t.task_id == task_id) else {
+                return false;
+            };
+            let item = q.remove(pos);
+            if q.is_empty() {
+                queue.remove(skill_id);
+            }
+            item
+        };
+        let Some(item) = item else {
+            return false;
+        };
+
+        let (caller_peer_id, trace_id, duration_ms) = {
+            let mut rec = item.record.lock().await;
+            let expiry = rec.queue_expiry.take();
+            if abort_expiry {
+                if let Some(handle) = expiry {
+                    handle.abort();
+                }
+            }
+            rec.state = state;
+            let duration_ms = rec.created_at.elapsed().as_millis() as u64;
+            if let Some(code) = code {
+                rec.broadcast(PeerWsMessage::TaskError {
+                    task_id,
+                    code,
+                    message: message.to_string(),
+                });
+            }
+            rec.broadcast(PeerWsMessage::TaskStatus {
+                task_id,
+                state,
+                message: Some(message.to_string()),
+                question: None,
+                result: None,
+                artifacts: vec![],
+            });
+            self.emit_record_telemetry(&rec, state, Some(duration_ms), code);
+            (
+                rec.caller_peer_id.clone(),
+                rec.trace.trace_id.clone(),
+                duration_ms,
+            )
+        };
+
+        self.artefacts.mark_completed(task_id);
+        tracing::info!(task_id = %task_id, skill = %skill_id, state = ?state, duration_ms, "queued task finished");
+        self.write_audit(
+            task_id,
+            &trace_id,
+            &caller_peer_id,
+            skill_id,
+            state,
+            None,
+            Some(duration_ms),
+            vec![],
+            Some(message.to_string()),
+        )
+        .await;
+        true
+    }
+
+    /// Hands queued live tasks, oldest first per skill, to agents that are waiting,
+    /// while concurrency slots last.
+    async fn pump_live_queue(&self) {
+        let mut ready = Vec::new();
+        {
+            let mut queue = self.live_queue.lock().await;
+            'skills: for (skill_id, q) in queue.iter_mut() {
+                while let Some(task_id) = q.front().map(|t| t.task_id) {
+                    if !self.try_acquire_slot().await {
+                        break 'skills;
+                    }
+                    let Some(claim) = self.live_agents.claim_waiter(skill_id, task_id).await else {
+                        self.release_slot_quiet().await;
+                        continue 'skills;
+                    };
+                    let item = q.pop_front().expect("queue front exists");
+                    {
+                        let mut rec = item.record.lock().await;
+                        if let Some(handle) = rec.queue_expiry.take() {
+                            handle.abort();
+                        }
+                        rec.state = TaskState::Working;
+                        rec.live_agent_id = Some(claim.0.clone());
+                        rec.target_agent_id = claim.0.clone();
+                    }
+                    ready.push((item, claim));
+                }
+            }
+            queue.retain(|_, q| !q.is_empty());
+        }
+
+        for (item, (agent_id, dispatch_tx, timeout_secs)) in ready {
+            let (caller_peer_id, skill_id, trace_id) = {
+                let mut rec = item.record.lock().await;
+                rec.broadcast(PeerWsMessage::TaskStatus {
+                    task_id: item.task_id,
+                    state: TaskState::Working,
+                    message: None,
+                    question: None,
+                    result: None,
+                    artifacts: vec![],
+                });
+                self.emit_record_telemetry(&rec, TaskState::Working, None, None);
+                (
+                    rec.caller_peer_id.clone(),
+                    rec.skill_id.clone(),
+                    rec.trace.trace_id.clone(),
+                )
+            };
+            tracing::info!(
+                task_id = %item.task_id,
+                skill = %skill_id,
+                target_agent = %agent_id,
+                "queued task dispatched"
+            );
+            self.write_audit(
+                item.task_id,
+                &trace_id,
+                &caller_peer_id,
+                &skill_id,
+                TaskState::Working,
+                None,
+                None,
+                vec![],
+                None,
+            )
+            .await;
+            self.spawn_live_run(
+                item.record,
+                agent_id,
+                dispatch_tx,
+                timeout_secs,
+                item.prompt,
+                false,
             )
             .await;
         }

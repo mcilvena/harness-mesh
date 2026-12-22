@@ -9,7 +9,7 @@ use mesh_core::{
 };
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
-use tokio::sync::{oneshot, watch, Mutex};
+use tokio::sync::{oneshot, watch, Mutex, Notify};
 use uuid::Uuid;
 
 const IDLE_GRACE_PERIOD: Duration = Duration::from_secs(60);
@@ -64,6 +64,9 @@ struct RegistryInner {
 pub struct LiveAgentRegistry {
     inner: Arc<Mutex<RegistryInner>>,
     card_tx: watch::Sender<u64>,
+    /// Signalled whenever a live agent starts waiting in `agent listen`, so the task
+    /// manager can hand it the oldest queued task for its skill.
+    waiter_ready: Arc<Notify>,
 }
 
 impl LiveAgentRegistry {
@@ -71,7 +74,13 @@ impl LiveAgentRegistry {
         Self {
             inner: Arc::new(Mutex::new(RegistryInner::default())),
             card_tx,
+            waiter_ready: Arc::new(Notify::new()),
         }
+    }
+
+    /// Notified when a live agent becomes free to take a task.
+    pub fn waiter_ready(&self) -> Arc<Notify> {
+        self.waiter_ready.clone()
     }
 
     fn notify_card_changed(&self) {
@@ -378,6 +387,7 @@ async fn handle_ipc_connection(stream: UnixStream, registry: LiveAgentRegistry) 
                 let _ = send_ipc_response(&mut write_half, &resp).await;
                 return;
             }
+            registry.waiter_ready.notify_one();
 
             // Wait either for a task assignment or for the client to disconnect.
             let mut disconnect_buf = [0u8; 16];
