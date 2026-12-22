@@ -451,7 +451,10 @@ pub async fn run_setup_node<R: BufRead, W: Write>(
     // 4. Offer to install SKILL.md.
     let mut skill_md_path = None;
     if prompter.ask_yes_no("Install harness-mesh SKILL.md for coding harnesses?", true)? {
-        let default_dest = default_skill_install_path();
+        let default_dest = args
+            .skill_path
+            .clone()
+            .unwrap_or_else(default_skill_install_path);
         let dest_str = prompter.ask_string(
             "SKILL.md destination path",
             Some(&default_dest.display().to_string()),

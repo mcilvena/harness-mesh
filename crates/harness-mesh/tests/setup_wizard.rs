@@ -391,10 +391,9 @@ async fn test_setup_non_interactive_yes_mode() {
     let caller_bundle = server_res.caller_bundle_path.unwrap();
     assert!(caller_bundle.exists());
 
-    // 2. Node --yes (using --bundle, --caller-only? No, test executing peer --yes,
-    //    but point HOME to TempDir? Better: test --yes with --caller-only or override HOME?
-    //    Wait: in --yes mode, SKILL.md installs to default_skill_install_path() (~/.agents/...).
-    //    Let's test --yes in ExecutingPeer mode and verify peer.toml is written cleanly.)
+    // 2. Node --yes as an executing peer. --yes accepts the SKILL.md install, so
+    //    point --skill-path into the TempDir to keep the test out of the real $HOME.
+    let skill_dest = dir.path().join("skills/harness-mesh/SKILL.md");
     let mut node_out = Vec::new();
     let node_res = run_setup_node(
         SetupNodeArgs {
@@ -403,6 +402,7 @@ async fn test_setup_non_interactive_yes_mode() {
             bundle: Some(caller_bundle),
             listen: Some("127.0.0.1:7421".to_string()),
             endpoint: Some("https://127.0.0.1:7421".to_string()),
+            skill_path: Some(skill_dest.clone()),
             yes: true,
             ..Default::default()
         },
@@ -419,6 +419,13 @@ async fn test_setup_non_interactive_yes_mode() {
     assert_eq!(parsed.listen_addr, "127.0.0.1:7421");
     assert_eq!(parsed.advertise_endpoint, "https://127.0.0.1:7421");
     assert!(parsed.skills.iter().any(|s| s.skill_id == "echo-test"));
+    assert_eq!(
+        node_res.skill_md_path.as_deref(),
+        Some(skill_dest.as_path())
+    );
+    assert!(std::fs::read_to_string(&skill_dest)
+        .unwrap()
+        .contains("harness-mesh discover"));
 }
 
 #[tokio::test]

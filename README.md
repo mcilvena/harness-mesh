@@ -102,7 +102,7 @@ harness-mesh delegate --skill echo-test --from caller-1 "review this diff"
 
 ### Installing the Skill
 
-- **Via the setup wizard (recommended):** `harness-mesh setup node` embeds `SKILL.md` in the binary and installs it to `~/.agents/skills/harness-mesh/SKILL.md`. Interactive prompts let you pick any destination, `--yes` installs to the default path, and it works for both executing peers and `--caller-only` nodes. (`install.sh` installs only the `harness-mesh` binary, not `SKILL.md`.)
+- **Via the setup wizard (recommended):** `harness-mesh setup node` embeds `SKILL.md` in the binary and installs it to `~/.agents/skills/harness-mesh/SKILL.md`. Interactive prompts let you pick any destination, `--yes` installs to the default path (or to `--skill-path <file>`), and it works for both executing peers and `--caller-only` nodes. (`install.sh` installs only the `harness-mesh` binary, not `SKILL.md`.)
 - **Manual / harness-specific install:** Copy or symlink [`skills/harness-mesh/SKILL.md`](./skills/harness-mesh/SKILL.md) from this repo — or from a release tarball's `skills/harness-mesh/SKILL.md`, Homebrew `pkgshare/SKILL.md`, or AUR `/usr/share/harness-mesh/SKILL.md` — into your harness's skills directory:
   - `~/.agents/skills/harness-mesh/SKILL.md` — shared default across harnesses (such as Antigravity and Codex)
   - `~/.claude/skills/harness-mesh/SKILL.md` — Claude Code

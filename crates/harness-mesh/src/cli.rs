@@ -118,6 +118,9 @@ pub struct SetupNodeArgs {
     /// Configure this machine as caller-only (no executing peer daemon).
     #[arg(long)]
     pub caller_only: bool,
+    /// Where to install SKILL.md [default: ~/.agents/skills/harness-mesh/SKILL.md].
+    #[arg(long)]
+    pub skill_path: Option<PathBuf>,
     /// Accept defaults without prompting (never auto-starts daemon).
     #[arg(long, short = 'y', alias = "non-interactive")]
     pub yes: bool,
