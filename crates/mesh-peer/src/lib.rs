@@ -158,6 +158,7 @@ pub async fn serve(
         .local_socket
         .clone()
         .unwrap_or_else(|| config.state_dir.join("local.sock"));
+    task_manager.start_queue_pump();
     let ipc_registry = task_manager.live_agents();
     tokio::spawn(async move {
         if let Err(e) = local_ipc::serve_local_socket(local_sock_path, ipc_registry).await {

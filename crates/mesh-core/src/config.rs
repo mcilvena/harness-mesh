@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::{MeshError, Result};
 use crate::types::{
     CertRole, SkillDeclaration, SkillMode, SkillVisibility, DEFAULT_MAX_ARTEFACT_BYTES,
-    DEFAULT_TIMEOUT_SECS,
+    DEFAULT_MAX_QUEUE_PER_SKILL, DEFAULT_TIMEOUT_SECS,
 };
 
 fn default_input_timeout_secs() -> u64 {
@@ -23,6 +23,10 @@ fn default_max_artefact_bytes() -> u64 {
 
 fn default_max_concurrency() -> u32 {
     1
+}
+
+fn default_max_queue_per_skill() -> u32 {
+    DEFAULT_MAX_QUEUE_PER_SKILL
 }
 
 fn default_ping_interval_secs() -> u64 {
@@ -114,6 +118,10 @@ pub struct PeerConfig {
     pub state_dir: PathBuf,
     #[serde(default = "default_max_concurrency")]
     pub max_concurrency: u32,
+    /// Tasks held per live skill while every live agent for it is busy. `0` turns
+    /// queueing off, so such tasks are rejected as `REJECTED_BUSY` straight away.
+    #[serde(default = "default_max_queue_per_skill")]
+    pub max_queue_per_skill: u32,
     #[serde(default)]
     pub tags: Vec<String>,
     #[serde(default = "default_input_timeout_secs")]

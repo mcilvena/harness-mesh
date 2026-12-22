@@ -7,6 +7,8 @@ use crate::protocol::ErrorCode;
 pub const DEFAULT_MAX_DEPTH: u32 = 3;
 pub const DEFAULT_TIMEOUT_SECS: u64 = 600;
 pub const DEFAULT_MAX_ARTEFACT_BYTES: u64 = 50 * 1024 * 1024;
+/// Default `max_queue_per_skill`: tasks a peer holds per busy live skill.
+pub const DEFAULT_MAX_QUEUE_PER_SKILL: u32 = 8;
 pub const PROTOCOL_WS_V1: &str = "ws-v1";
 
 /// Role of an X.509 identity within a cluster.

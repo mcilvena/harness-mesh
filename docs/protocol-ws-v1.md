@@ -270,6 +270,7 @@ Every `TASK_SUBMIT` **MUST** include a `TraceEnvelope` to bound multi-hop delega
 4. **Depth Bound:** If `trace.call_chain.len() >= trace.max_depth` -> reject with `MAX_DEPTH_EXCEEDED`.
 5. **Deadline Bound:** If `now_utc >= trace.deadline_at` -> reject with `DEADLINE_EXPIRED`.
 6. **Concurrency:** If `active_tasks >= max_concurrency` or `status == "draining"` -> reject with `REJECTED_BUSY`.
+7. **Live queue:** If the skill is served only by live agents and all of them are busy (or older tasks for it are already queued), the peer queues the task: it sends `TASK_STATUS` `SUBMITTED` with a `message` and dispatches it, oldest first, when an agent is free and a slot can be acquired. Queued tasks hold no slot. If the skill's queue already holds `max_queue_per_skill` tasks (or that is `0`) -> reject with `REJECTED_BUSY`.
 
 **Subprocess Environment Propagation:**
 When spawning the local headless driver (`Command::new` with `argv`, never shell interpolation), `peerd` **MUST** set:
@@ -285,6 +286,10 @@ When spawning the local headless driver (`Command::new` with `argv`, never shell
 SUBMITTED ──(slot full)──────────────────▶ REJECTED_BUSY
 SUBMITTED ──(guardrail / unknown skill)──▶ FAILED
 SUBMITTED ──(slot acquired)──────────────▶ WORKING
+SUBMITTED ──(live agents busy: queued)───▶ SUBMITTED
+SUBMITTED ──(queued, agent + slot free)──▶ WORKING
+SUBMITTED ──(queued, deadline_at)────────▶ FAILED
+SUBMITTED ──(queued, TASK_CANCEL)────────▶ CANCELLED
 WORKING   ──(clarification needed)───────▶ INPUT_REQUIRED
 INPUT_REQUIRED ──(TASK_INPUT received)───▶ WORKING
 INPUT_REQUIRED ──(timeout / TASK_CANCEL)─▶ CANCELLED

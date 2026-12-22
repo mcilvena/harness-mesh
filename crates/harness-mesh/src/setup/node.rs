@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, Context, Result};
 use mesh_core::{
     CertRole, DriverConfig, IdentityBundle, PeerConfig, SkillConfig, SkillVisibility,
-    DEFAULT_MAX_ARTEFACT_BYTES, DEFAULT_TIMEOUT_SECS,
+    DEFAULT_MAX_ARTEFACT_BYTES, DEFAULT_MAX_QUEUE_PER_SKILL, DEFAULT_TIMEOUT_SECS,
 };
 
 use crate::cli::SetupNodeArgs;
@@ -394,6 +394,7 @@ pub async fn run_setup_node<R: BufRead, W: Write>(
             advertise_endpoint,
             state_dir: peer_state_dir,
             max_concurrency,
+            max_queue_per_skill: DEFAULT_MAX_QUEUE_PER_SKILL,
             tags,
             input_timeout_secs: 300,
             artefact_retention_secs: 86_400,
