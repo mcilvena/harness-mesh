@@ -389,7 +389,7 @@ impl TaskManager {
         let claimed_live = self.live_agents.claim_waiter(&skill_id, task_id).await;
         if claimed_live.is_none() && on_demand_skill.is_none() {
             self.release_slot().await;
-            let msg = format!("no live or on-demand handler available for skill '{skill_id}'");
+            let msg = format!("every live agent for skill '{skill_id}' is busy");
             self.emit_telemetry(
                 task_id,
                 &trace,
